@@ -17,6 +17,21 @@
         "type": "github"
       }
     },
+    "common": {
+      "locked": {
+        "lastModified": 1796078624,
+        "narHash": "sha256-ubuEyGRTAkquGZr/jLQepiOGoKKL5P/O6arhB79DxUE=",
+        "owner": "nagy",
+        "repo": "common",
+        "rev": "0193c394a6d20102d8cdfed0d41339cb46cd9965",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nagy",
+        "repo": "common",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -237,6 +252,7 @@
     "root": {
       "inputs": {
         "asMetadata": "asMetadata",
+        "common": "common",
         "flake-parts": "flake-parts",
         "geoipV4": "geoipV4",
         "geoipV6": "geoipV6",

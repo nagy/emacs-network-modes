@@ -43,7 +43,8 @@ kind for `net-inspect'."
                   (buffer-string))))
     (should (string-match-p "^;;; network-modes\\.el --- " source))
     (should (string-match-p
-             "^;; Package-Requires: ((emacs \"31\\.1\"))$" source))
+             "^;; Package-Requires: ((emacs \"31\\.1\") (magit-section \"3\\.0\\.0\"))$"
+             source))
     (dolist (feature (cons 'net-mode net--kind-features))
       (should (string-match-p
                (format "^(require '%s)$" (regexp-quote (symbol-name feature)))

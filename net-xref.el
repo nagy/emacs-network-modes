@@ -5,7 +5,6 @@
 ;; Author: Daniel Nagy
 ;; Version: 0.1.0
 ;; Keywords: tools, network
-;; Package-Requires: ((emacs "31.1"))
 ;; URL: https://github.com/nagy/emacs-network-modes
 
 ;; This file is not part of GNU Emacs.

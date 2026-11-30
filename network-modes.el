@@ -2,10 +2,11 @@
 
 ;; Copyright (C) 2026  Daniel Nagy
 
-;; Author: Daniel Nagy
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+;; Author: Daniel Nagy <danielnagy@posteo.de>
 ;; Version: 0.1.0
 ;; Keywords: tools, network
-;; Package-Requires: ((emacs "31.1"))
+;; Package-Requires: ((emacs "31.1") (magit-section "3.0.0"))
 ;; URL: https://github.com/nagy/emacs-network-modes
 
 ;; This file is not part of GNU Emacs.

@@ -300,8 +300,8 @@ user-country-ipv6.csv
 
 #+begin_src sh
 nix build                  # build the package
-nix flake check            # package, ERT suite, package-lint, checkdoc, treefmt
-nix develop                # Emacs with package-lint, embark, evil, magit-section
+nix flake check            # package, ERT suite, package-lint, checkdoc, data tables, treefmt
+nix develop                # Emacs with package-lint, embark, evil, magit-section, nix
 nix flake update           # refresh the live database inputs
 #+end_src
 
@@ -326,18 +326,20 @@ so the writer and the reader cannot disagree about the layout.
 =nix flake check= runs =checks.data-tables=, which reads those tables
 through the real Emacs readers.
 
-The package is overridable, so a consumer can build it for another
-Emacs:
+The flake is a thin layer over the shared =common= Emacs flake part, so
+the package keeps the part's override surface, and a consumer can build
+it for another Emacs:
 
 #+begin_src nix
-inputs.network-modes.packages.${system}.default.override {
+inputs.network-modes.packages.${system}.network-modes.override {
   emacs = pkgs.emacs-nox;
 }
 #+end_src
 
-The builder also takes =emacsPackages=, =melpaBuild=,
-=magit-section=, =evil=, =data= and =version=.  An =emacs= override
-moves the default =emacsPackages= with it.
+The =nagy.emacs= options name what the header cannot: =magit-section=
+as the runtime dependency, =evil= and the JSON grammar for the build,
+the =net=, =embark-net= and =ol-net= lint prefixes, and =nix= in the
+shell for a database bump.
 
 Upstream licences of the pinned data: IANA registries are public data,
 as-metadata is CC0 1.0, ip-location-db user-country is PDDL 1.0,

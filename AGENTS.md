@@ -26,16 +26,20 @@ is `magit-section`.  A buffer reads pinned offline databases, and
   in `network-modes-test-helper.el`.
 - `tools/pack-network-data.el`: build-time packer for the four range
   tables.
-- `flake.nix`: derivation, data inputs, checks, devShell, treefmt.
+- `flake.nix`: the house Emacs flake part (`pkgs.emacsPackages.melpaBuild`)
+  plus the data inputs, the database derivation, the =data-tables= check and
+  the package's `nagy.emacs` options.
 - `README.org`: user documentation, the key tables and the database
   list.  Read it before you change user-visible behaviour.
 
 ## Build and test
 
-- `nix flake check`: the gate.
+- `nix flake check`: the gate: package and ERT suite, lint, the
+  =data-tables= check and treefmt.
 - `nix build`: the package derivation.
-- `nix develop`: dev shell with the wrapped Emacs, package-lint,
-  embark and evil.
+- `nix develop`: dev shell whose Emacs carries magit-section, evil,
+  embark, the JSON grammar and package-lint, plus `nix` for a database
+  bump.
 - `nix fmt`: nixfmt through treefmt.  Do not run nixfmt directly.
 
 ## Architecture
@@ -95,6 +99,10 @@ raw CSV or gzip form stays readable when a file lacks the magic bytes.
   matches it, and no other file requires it.
 - Keep the four integration libraries out of the entry library and out
   of `Package-Requires`.
+- Declare dependencies only in the header of `network-modes.el`.  Every
+  other file is a secondary file of that one package, so a
+  `Package-Requires` line there is dead weight and package-lint
+  rejects it.
 - A derived kind registers its report builder as `:report`, because
   `net-refresh` compares it.  Keep that builder free of new side
   effects.
@@ -129,10 +137,12 @@ raw CSV or gzip form stays readable when a file lacks the magic bytes.
 
 ## Testing
 
-Run one suite by hand when you add a fixture:
+Run one suite by hand when you add a fixture, inside the dev shell,
+whose Emacs already carries magit-section, evil and the JSON grammar:
 
 ```sh
-emacs -Q --batch -L . -L test -L "$MAGIT_SECTION_DIR" -L "$EVIL_DIR" \
+nix develop
+emacs -Q --batch -L . -L test \
   $(printf -- "-l %s " test/*-test.el) \
   -f ert-run-tests-batch-and-exit
 ```
@@ -146,9 +156,10 @@ emacs -Q --batch -L . -L test -L "$MAGIT_SECTION_DIR" -L "$EVIL_DIR" \
   reads a store path.
 - Force a real render with `(net-refresh t)`.  A plain `net-refresh`
   keeps the old tree when the report did not change.
-- A behaviour change ships a test.  The suite runs without the JSON
-  tree-sitter grammar and with it, so both parents of `net-json-mode`
-  stay covered.
+- A behaviour change ships a test.  The suite runs once, with the JSON
+  tree-sitter grammar present, so `net-json-mode` always derives from
+  `json-ts-mode` there; the `js-json-mode` fallback is what a machine
+  without the grammar gets, and no check reaches it.
 
 ## Dependencies
 
