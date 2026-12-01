@@ -105,7 +105,7 @@ This implements RFC 3492.  The caller adds the prefix."
         (dolist (char chars)
           (cond
            ((< char n)
-            (cl-incf delta))
+            (incf delta))
            ((= char n)
             (let ((q delta)
                   (k 36))
@@ -278,7 +278,7 @@ LABELS is a list with the rightmost label first.  Return
                                                 (funcall suffix (1- size))))))
               (setq best size
                     section found)))
-          (cl-incf size))
+          (incf size))
         (cons best section)))))
 
 (defun net-domain-public-suffix (parsed)
@@ -378,7 +378,7 @@ Return nil when the list file is not available.  The plist holds
                                 :octets (length ascii)
                                 :punycode (unless same ascii)))
               records))
-      (cl-incf index))
+      (incf index))
     (list :json :labels
           :heading "Labels"
           :records (nreverse records))))

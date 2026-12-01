@@ -107,7 +107,7 @@ Return a plist with :ranges (a flat vector) and :count."
               (push start ranges)
               (push end ranges)
               (push (nth 2 record) ranges)
-              (cl-incf count))))))
+              (incf count))))))
     (list :ranges (vconcat (nreverse ranges))
           :count count)))
 

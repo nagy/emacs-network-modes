@@ -1230,14 +1230,14 @@ registries use this shape for columns that hold RFC lists."
         (cond
          ((and in-quotes (= char ?\"))
           (if (and (< (1+ index) length) (= (aref line (1+ index)) ?\"))
-              (progn (push ?\" field) (cl-incf index))
+              (progn (push ?\" field) (incf index))
             (setq in-quotes nil)))
          ((= char ?\") (setq in-quotes t))
          ((and (not in-quotes) (= char ?,))
           (push (apply #'string (nreverse field)) fields)
           (setq field nil))
          (t (push char field))))
-      (cl-incf index))
+      (incf index))
     (push (apply #'string (nreverse field)) fields)
     (nreverse fields)))
 
