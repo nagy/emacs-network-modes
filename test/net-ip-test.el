@@ -136,7 +136,7 @@
               "3fff::/20,Documentation,[RFC 9637],2024-07,N/A,"
               "False,False,False,False,False\n")
     (let ((net-ip-registry-file-v6 net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (should (equal (plist-get
                       (car (net-ip-matching-blocks
                             (plist-get (net-ip-parse "3fff::1") :value) 6))
@@ -151,7 +151,7 @@
               "Reserved-by-Protocol\n"
               "10.0.0.0/8,Private-Use,[RFC 1918],1996-02,N/A,True,True,True,False,False\n")
     (let ((net-ip-registry-file net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (should (equal (plist-get
                       (car (net-ip-matching-blocks
                             (plist-get (net-ip-parse "224.0.0.1") :value) 4))

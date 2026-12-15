@@ -75,7 +75,7 @@
             (insert "Registry,Assignment,Organization Name,Organization Address\n"
                     "CID,8A34BC,Fiberworks AS,\"Oslo NO\"\n"))
           (let ((net-mac-registry-directory directory)
-                (net-mac--registry-cache nil))
+                (net--file-cache nil))
             (let ((vendor (net-mac-ieee-entry (net-mac-parse "00:00:0c:12:34:56"))))
               (should (equal (car vendor) "00000C"))
               (should (equal (plist-get (cdr vendor) :registry) "MA-L"))
@@ -113,7 +113,7 @@
                     "1C:87:76:D0/28\tQivivo\tQivivo Ltd\n"
                     "00:50:C2:00:00/36\tTLS\tT.L.S. Corp.\n"))
           (let ((net-mac-manuf-file file)
-                (net-mac--manuf-cache nil))
+                (net--file-cache nil))
             (let ((entry (net-mac-manuf-entry (net-mac-parse "aa:bb:cc:01:02:03"))))
               (should (= (plist-get entry :mask) 24))
               (should (equal (plist-get entry :short) "ShortName"))

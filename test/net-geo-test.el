@@ -40,7 +40,7 @@
               "1.0.1.0,1.0.3.255,CN\n"
               "192.0.2.0,192.0.2.255,US\n")
     (let ((net-geo-database-file net-test--file)
-          (net-geo--cache nil))
+          (net--file-cache nil))
       (should (equal (net-geo-country (plist-get (net-ip-parse "1.0.0.5") :value) 4)
                      "AU"))
       (should (equal (net-geo-country (plist-get (net-ip-parse "1.0.2.1") :value) 4)
@@ -55,7 +55,7 @@
        '((16777216 16777471 () ("AU"))
          (16777472 16777727 () ("CN"))))
     (let ((net-geo-database-file net-test--file)
-          (net--binary-cache nil))
+          (net--file-cache nil))
       (should (equal (net-geo-country (net-test--ip-number "1.0.0.5") 4)
                      "AU"))
       (should (equal (net-geo-country (net-test--ip-number "1.0.1.1") 4)
@@ -68,11 +68,12 @@
       (concat "ip_range_start,ip_range_end,country_code\n"
               "1.0.0.0,1.0.0.255,AU\n")
     (let ((net-geo-database-file net-test--file)
-          (net-geo--cache nil))
+          (net--file-cache nil))
       (net-geo-country (plist-get (net-ip-parse "1.0.0.1") :value) 4)
-      (should (= (length net-geo--cache) 1))
-      (net-geo-clear-cache)
-      (should-not net-geo--cache))))
+      (should (net--cached-file-value net-test--file (list 'geo-csv 4)))
+      (should net--file-cache)
+      (net-clear-caches)
+      (should-not net--file-cache))))
 
 (provide 'net-geo-test)
 ;;; net-geo-test.el ends here

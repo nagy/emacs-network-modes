@@ -90,7 +90,7 @@
        '((0 255 () ("LO"))
          (256 511 () ("HI"))
          (4096 4351 () ("TOP"))))
-    (let ((net--binary-cache nil))
+    (let ((net--file-cache nil))
       (should (net--binary-available-p net-test--file))
       (let ((table (net--binary-table net-test--file
                                       '(:width 4 :numbers 0 :strings 1))))
@@ -112,7 +112,7 @@
   "A packed table with the wrong layout signals an error."
   (net-test--with-binary-file
       (net-test--packed-table 4 0 1 '((0 255 () ("LO"))))
-    (let ((net--binary-cache nil))
+    (let ((net--file-cache nil))
       (should-error (net--binary-table net-test--file
                                        '(:width 4 :numbers 1 :strings 1)))
       (should-error (net--binary-table net-test--file
@@ -126,7 +126,7 @@
         (net-test--packed-table 16 1 2
                                  (list (list start end (list 65000)
                                              '("US" "EXAMPLE"))))
-      (let ((net--binary-cache nil)
+      (let ((net--file-cache nil)
             (table (net--binary-table
                     net-test--file
                     '(:width 16 :numbers 1 :strings 2))))
@@ -141,6 +141,43 @@
   (net-test--with-file "1.0.0.0,1.0.0.255,AU\n"
     (should-not (net--binary-available-p net-test--file))
     (should-not (net--binary-table net-test--file))))
+
+(ert-deftest net-mode-test-file-cache ()
+  "The file cache reloads a changed file and separates reader keys."
+  (net-test--with-file "first"
+    (let ((net--file-cache nil)
+          (calls 0))
+      (should (equal (net--cached-file
+                      net-test--file 'one
+                      (lambda () (setq calls (1+ calls)) "v1"))
+                     "v1"))
+      (should (equal (net--cached-file
+                      net-test--file 'one
+                      (lambda () (setq calls (1+ calls)) "v2"))
+                     "v1"))
+      (should (= calls 1))
+      (should (equal (net--cached-file net-test--file 'two
+                                       (lambda () "v3"))
+                     "v3"))
+      (should (= (length net--file-cache) 2))
+      (net-clear-caches)
+      (should-not net--file-cache)
+      (with-temp-file net-test--file (insert "second-longer"))
+      (should (equal (net--cached-file net-test--file 'one
+                                       (lambda () "v4"))
+                     "v4"))
+      (should (equal (net--cached-file-value net-test--file 'one) "v4")))))
+
+(ert-deftest net-mode-test-file-cache-missing ()
+  "The file cache does not call its loader for a missing file."
+  (let ((net--file-cache nil)
+        (calls 0))
+    (should-not (net--cached-file
+                 (expand-file-name "net-test-no-such-file"
+                                   temporary-file-directory)
+                 'one
+                 (lambda () (setq calls (1+ calls)))))
+    (should (= calls 0))))
 
 (ert-deftest net-mode-test-display-reuses-buffer ()
   "Two inspections of the same value share one buffer."
@@ -452,7 +489,7 @@ A row owns a section of its own, and the index leaves it out."
               "192.0.2.0/24,Documentation,[RFC 5737],2010-01,N/A,"
               "True,False,False,False,False\n")
     (let ((net-cidr-registry-file net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (with-current-buffer (net-cidr-inspect "192.0.2.0/24")
         (should (local-variable-p 'ffap-alist))
         ;; The row names the file without printing its path.
@@ -490,7 +527,7 @@ A row owns a section of its own, and the index leaves it out."
               "192.0.2.0/24,Documentation,[RFC 5737],2010-01,N/A,"
               "True,False,False,False,False\n")
     (let ((net-cidr-registry-file net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (with-current-buffer (net-cidr-inspect "192.0.2.0/24")
         (goto-char (point-min))
         (let ((case-fold-search nil))

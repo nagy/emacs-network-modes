@@ -74,10 +74,12 @@ value of a row unique among its siblings.  The section comments of
 
 ### Data access
 
-Each reader caches on a key of (file, modification time, size), so an
-edited database file invalidates the cache without a restart.  A
-packed range table carries a header that the reader checks, and the
-raw CSV or gzip form stays readable when a file lacks the magic bytes.
+Every reader caches through `net--cached-file', which keys on the file,
+a reader key, the modification time and the size, so an edited
+database file invalidates the cache without a restart and
+`net-clear-caches' empties all of them.  A packed range table carries
+a header that the reader checks, and the raw CSV or gzip form stays
+readable when a file lacks the magic bytes.
 
 ## Rules
 

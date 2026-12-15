@@ -58,13 +58,13 @@
               "ssh,22,tcp,The Secure Shell (SSH) Protocol,,,,,,\n"
               ",\"6000-6063\",tcp,Reserved,,,,,,\n")
     (let ((net-vsock-service-file net-test--file)
-          (net-vsock--service-cache nil))
+          (net--file-cache nil))
       (let ((rows (net-vsock--services 22)))
         (should (= (length rows) 1))
         (should (equal (plist-get (car rows) :name) "ssh")))
       (should (= (length (net-vsock--services 6001)) 1)))
     (let ((net-vsock-service-file nil)
-          (net-vsock--service-cache nil))
+          (net--file-cache nil))
       (should-not (net-vsock--services 22)))))
 
 (provide 'net-vsock-test)

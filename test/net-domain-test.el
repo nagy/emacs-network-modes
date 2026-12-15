@@ -48,7 +48,7 @@
               "xn--fsqu00a\n"
               "// ===END ICANN DOMAINS===\n")
     (let ((net-domain-psl-file net-test--file)
-          (net-domain--psl-cache nil))
+          (net--file-cache nil))
       (let ((parsed (net-domain-parse
                      (concat "a."
                              (decode-coding-string "\344\276\213\345\255\220"
@@ -82,7 +82,7 @@
               "blogspot.com\n"
               "// ===END PRIVATE DOMAINS===\n")
     (let ((net-domain-psl-file net-test--file)
-          (net-domain--psl-cache nil))
+          (net--file-cache nil))
       (let ((parsed (net-domain-parse "www.example.co.uk")))
         (should (= (car (net-domain-public-suffix parsed)) 2)))
       (let ((parsed (net-domain-parse "WWW.Example.CO.UK")))
@@ -106,7 +106,7 @@
                "\345\205\254\345\217\270.cn" 'utf-8)
               "\ncn\n// ===END ICANN DOMAINS===\n")
     (let ((net-domain-psl-file net-test--file)
-          (net-domain--psl-cache nil))
+          (net--file-cache nil))
       (let ((parsed (net-domain-parse "xn--55qx5d.cn")))
         (should (equal (net-domain-ascii parsed) "xn--55qx5d.cn"))
         (should (= (car (net-domain-public-suffix parsed)) 2))))))
@@ -116,7 +116,7 @@
   (net-test--with-file
       "// ===BEGIN ICANN DOMAINS===\ncom\n// ===END ICANN DOMAINS===\n"
     (let ((net-domain-psl-file net-test--file)
-          (net-domain--psl-cache nil))
+          (net--file-cache nil))
       (with-current-buffer (net-domain-inspect "host.zzz")
         (should (string-match-p "Section\\s-+default rule" (buffer-string)))))))
 
@@ -135,7 +135,7 @@
   (net-test--with-file
       "// ===BEGIN ICANN DOMAINS===\ncom\nco.uk\n// ===END ICANN DOMAINS===\n"
     (let ((net-domain-psl-file net-test--file)
-          (net-domain--psl-cache nil))
+          (net--file-cache nil))
       (with-current-buffer (net-domain-inspect "www.example.co.uk")
         (should (string-match-p "^Suffix\\s-+co\\.uk$" (buffer-string)))
         (should (string-match-p "Registrable domain\\s-+example\\.co\\.uk"

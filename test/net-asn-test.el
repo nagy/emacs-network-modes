@@ -68,7 +68,7 @@
               "1-1876,Assigned by ARIN,whois.arin.net,,,\n"
               "64512-65534,Private Use,,,[RFC 6996],\n")
     (let ((net-asn-registry-file net-test--file)
-          (net-asn--registry-cache nil))
+          (net--file-cache nil))
       (let ((row (net-asn-registry-row 1000)))
         (should (equal (plist-get row :description) "Assigned by ARIN")))
       (should (equal (plist-get (net-asn-registry-row 65000) :description)
@@ -90,8 +90,7 @@
               "    \"lastAnnounced\": \"2026-02-02\"\n"
               "  }]")
     (let ((net-asn-database-file net-test--file)
-          (net-asn--table nil)
-          (net-asn--memo nil))
+          (net--file-cache nil))
       (let ((entry (net-asn-entry 13335)))
         (should (equal (alist-get 'handle (alist-get 'metadata entry))
                        "CLOUDFLARENET")))
@@ -102,8 +101,7 @@
   (net-test--with-file
       "[{\"asn\":1,\"metadata\":{\"handle\":\"A\"}},{\"asn\":13335,\"metadata\":{\"handle\":\"CLOUDFLARENET\"}}]"
     (let ((net-asn-database-file net-test--file)
-          (net-asn--table nil)
-          (net-asn--memo nil))
+          (net--file-cache nil))
       (should (equal (alist-get 'handle
                                 (alist-get 'metadata (net-asn-entry 13335)))
                      "CLOUDFLARENET")))))
@@ -125,8 +123,7 @@
       (concat "[{\"metadata\":{\"handle\":\"LATE\"},\"asn\":13335},"
               "{\"metadata\":{\"handle\":\"C\"},\"asn\":174}]")
     (let ((net-asn-database-file net-test--file)
-          (net-asn--table nil)
-          (net-asn--memo nil))
+          (net--file-cache nil))
       (should (equal (alist-get 'handle
                                 (alist-get 'metadata (net-asn-entry 13335)))
                      "LATE")))))
@@ -138,8 +135,7 @@
               "\"stats\":{\"connectivity\":{\"providers\":2,"
               "\"providerAsns\":[174,3356]}}}]")
     (let ((net-asn-database-file net-test--file)
-          (net-asn--table nil)
-          (net-asn--memo nil))
+          (net--file-cache nil))
       (with-current-buffer (net-asn-inspect "AS1")
         (should (string-match-p "Upstream Providers\\s-+AS174, AS3356"
                                 (buffer-string)))))))
@@ -189,7 +185,7 @@
                 (insert data))))
           (should (net-asn--gzip-file-p file))
           (let ((net-asn-ip-database-file file)
-                (net-asn--range-cache nil))
+                (net--file-cache nil))
             (should (= (plist-get (net-asn-ip-entry
                                    (net-test--ip-number "192.0.2.7") 4)
                                   :asn)
@@ -207,7 +203,7 @@
             (write-region (point-min) (point-max) file nil 'silent))
           (should (string-suffix-p ".gz" file))
           (let ((net-asn-ip-database-file file)
-                (net-asn--range-cache nil))
+                (net--file-cache nil))
             (should (= (plist-get (net-asn-ip-entry
                                    (net-test--ip-number "192.0.2.7") 4)
                                   :asn)
@@ -222,7 +218,7 @@
        '((16777216 16777471 (13335) ("US" "CLOUDFLARENET"))
          (16777472 16777727 (0) ("None" "Not routed"))))
     (let ((net-asn-ip-database-file net-test--file)
-          (net--binary-cache nil))
+          (net--file-cache nil))
       (let ((entry (net-asn-ip-entry (net-test--ip-number "1.0.0.9") 4)))
         (should (= (plist-get entry :asn) 13335))
         (should (equal (plist-get entry :country) "US"))
@@ -238,18 +234,19 @@
   "The decompressed fallback table is reused across lookups."
   (net-test--with-file net-test--ip2asn
     (let ((net-asn-ip-database-file net-test--file)
-          (net-asn--range-cache nil))
+          (net--file-cache nil))
       (should (= (plist-get (net-asn-ip-entry
                              (net-test--ip-number "1.0.0.5") 4)
                             :asn)
                  13335))
-      (let ((text (cdr net-asn--range-cache)))
+      (let ((text (net--cached-file-value net-test--file 'asn-range)))
         (should text)
         (should (= (plist-get (net-asn-ip-entry
                                (net-test--ip-number "192.0.2.7") 4)
                               :asn)
                    64500))
-        (should (eq (cdr net-asn--range-cache) text))))))
+        (should (eq (net--cached-file-value net-test--file 'asn-range)
+                    text))))))
 
 (ert-deftest net-asn-test-ip-entry-missing ()
   "A missing range file reports no entry."

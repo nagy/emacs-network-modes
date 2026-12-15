@@ -67,19 +67,6 @@ country code columns works too, and is read on first use."
   :type '(choice (const :tag "None" nil) file)
   :group 'net)
 
-(defvar net-geo--cache nil
-  "Alist of (FILE MTIME SIZE . DATA) for parsed range files.
-DATA is a plist with :ranges and :count.")
-
-(defun net-geo--file-key (file version)
-  "Return the cache key of FILE for addresses of VERSION, or nil."
-  (when (net-data-available-p file)
-    (let ((attributes (file-attributes file)))
-      (list file
-            version
-            (file-attribute-modification-time attributes)
-            (file-attribute-size attributes)))))
-
 (defun net-geo--to-number (string version)
   "Return the integer of address STRING of VERSION.
 Plain decimal fields are accepted as well.  Load `net-ip' on demand,
@@ -124,13 +111,9 @@ Parse the file on first use and reuse the result while the file does
 not change.  Return nil when FILE is a packed table."
   (when (and (net-data-available-p file)
              (not (net--binary-available-p file)))
-    (when-let* ((key (net-geo--file-key file version)))
-      (let ((cached (assoc key net-geo--cache)))
-        (if cached
-            (cdr cached)
-          (let ((data (net-geo--parse file version)))
-            (setq net-geo--cache (cons (cons key data) net-geo--cache))
-            data))))))
+    (net--cached-file
+     file (list 'geo-csv version)
+     (lambda () (net-geo--parse file version)))))
 
 (defun net-geo--search (ranges address)
   "Return the country code of RANGES at ADDRESS."
@@ -172,11 +155,7 @@ not change.  Return nil when FILE is a packed table."
                (plist-get (net-geo--data file version) :count)
                "?"))))
 
-(defun net-geo-clear-cache ()
-  "Forget every parsed range file."
-  (interactive)
-  (setq net-geo--cache nil
-        net--binary-cache nil))
+
 
 (provide 'net-geo)
 ;;; net-geo.el ends here

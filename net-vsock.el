@@ -70,9 +70,6 @@ by IANA."
 16            total size, same as struct sockaddr"
   "Byte layout of struct sockaddr_vm on Linux.")
 
-(defvar net-vsock--service-cache nil
-  "Alist of (FILE MTIME SIZE . ROWS) for parsed service registries.")
-
 ;;; Parsing
 
 (defun net-vsock--parse-number (string)
@@ -112,34 +109,30 @@ vsock://CID:PORT with decimal or hexadecimal numbers."
 
 (defun net-vsock--services (port)
   "Return the IANA service rows for PORT, or nil."
-  (when (net-data-available-p net-vsock-service-file)
-    (let* ((attributes (file-attributes net-vsock-service-file))
-           (key (list net-vsock-service-file
-                      (file-attribute-modification-time attributes)
-                      (file-attribute-size attributes)))
-           (cached (assoc key net-vsock--service-cache)))
-      (unless cached
-        (let ((rows nil))
-          (dolist (record (cdr (net--read-csv-file net-vsock-service-file)))
-            (when (>= (length record) 4)
-              (push (list :name (nth 0 record)
-                          :port (nth 1 record)
-                          :transport (nth 2 record)
-                          :description (nth 3 record))
-                    rows)))
-          (setq cached (cons key (nreverse rows)))
-          (setq net-vsock--service-cache (cons cached net-vsock--service-cache))))
-      (cl-remove-if-not
-       (lambda (row)
-         (let ((spec (plist-get row :port)))
-           (cond
-            ((string-match "\\`\\([0-9]+\\)-\\([0-9]+\\)\\'" spec)
-             (<= (string-to-number (match-string 1 spec))
-                 port
-                 (string-to-number (match-string 2 spec))))
-            ((string-match "\\`[0-9]+\\'" spec)
-             (= (string-to-number spec) port)))))
-       (cdr cached)))))
+  (when-let* ((rows (net--cached-file
+                     net-vsock-service-file 'vsock-services
+                     (lambda ()
+                       (let ((rows nil))
+                         (dolist (record (cdr (net--read-csv-file
+                                               net-vsock-service-file)))
+                           (when (>= (length record) 4)
+                             (push (list :name (nth 0 record)
+                                         :port (nth 1 record)
+                                         :transport (nth 2 record)
+                                         :description (nth 3 record))
+                                   rows)))
+                         (nreverse rows))))))
+    (cl-remove-if-not
+     (lambda (row)
+       (let ((spec (plist-get row :port)))
+         (cond
+          ((string-match "\\`\\([0-9]+\\)-\\([0-9]+\\)\\'" spec)
+           (<= (string-to-number (match-string 1 spec))
+               port
+               (string-to-number (match-string 2 spec))))
+          ((string-match "\\`[0-9]+\\'" spec)
+           (= (string-to-number spec) port)))))
+     rows)))
 
 ;;; Report
 

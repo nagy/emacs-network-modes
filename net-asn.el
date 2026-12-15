@@ -122,15 +122,6 @@ stays compressed.  Download it from https://iptoasn.com."
     ("stub" . "Stub"))
   "Human readable network roles of the as-metadata database.")
 
-(defvar net-asn--registry-cache nil
-  "Alist of (FILE MTIME SIZE . ROWS) for parsed AS registries.")
-
-(defvar net-asn--table nil
-  "Cons of (KEY . HASH) with the fully parsed AS metadata database.")
-
-(defvar net-asn--memo nil
-  "Alist of (FILE ASN . ENTRY) with recent single-AS lookups.")
-
 ;;; Parsing
 
 (defun net-asn--asdot-number (high low)
@@ -205,28 +196,20 @@ asdot (\"1.10\")."
 
 (defun net-asn--registry-rows (file)
   "Return the parsed rows of the AS registry FILE, or nil."
-  (when (net-data-available-p file)
-    (let* ((attributes (file-attributes file))
-           (key (list file
-                      (file-attribute-modification-time attributes)
-                      (file-attribute-size attributes)))
-           (cached (assoc key net-asn--registry-cache)))
-      (if cached
-          (cdr cached)
-        (let ((rows nil))
-          (dolist (record (cdr (net--read-csv-file file)))
-            (let ((range (and (>= (length record) 2)
-                              (net-asn--parse-range (nth 0 record)))))
-              (when range
-                (push (list :range range
-                            :description (nth 1 record)
-                            :whois (nth 2 record)
-                            :rfc (nth 4 record))
-                      rows))))
-          (setq rows (nreverse rows))
-          (setq net-asn--registry-cache
-                (cons (cons key rows) net-asn--registry-cache))
-          rows)))))
+  (net--cached-file
+   file 'asn-registry
+   (lambda ()
+     (let ((rows nil))
+       (dolist (record (cdr (net--read-csv-file file)))
+         (let ((range (and (>= (length record) 2)
+                           (net-asn--parse-range (nth 0 record)))))
+           (when range
+             (push (list :range range
+                         :description (nth 1 record)
+                         :whois (nth 2 record)
+                         :rfc (nth 4 record))
+                   rows))))
+       (nreverse rows)))))
 
 (defun net-asn-registry-row (asn)
   "Return the IANA registry row of ASN, or nil."
@@ -241,14 +224,6 @@ asdot (\"1.10\")."
                 rows)))
 
 ;;; Metadata
-
-(defun net-asn--database-key ()
-  "Return the cache key of `net-asn-database-file', or nil."
-  (when (net-data-available-p net-asn-database-file)
-    (let ((attributes (file-attributes net-asn-database-file)))
-      (list net-asn-database-file
-            (file-attribute-modification-time attributes)
-            (file-attribute-size attributes)))))
 
 (defun net-asn--scan (asn)
   "Return the metadata alist of ASN by scanning the database file.
@@ -278,21 +253,20 @@ shape and falls back to the full parse for any other file."
 
 (defun net-asn--table ()
   "Return the parsed hash table of the AS metadata database, or nil."
-  (when-let* ((key (net-asn--database-key)))
-    (if (and net-asn--table (equal (car net-asn--table) key))
-        (cdr net-asn--table)
-      (let ((table (make-hash-table :test #'eql :size 140000)))
-        (with-temp-buffer
-          (insert-file-contents net-asn-database-file)
-          (goto-char (point-min))
-          (let ((entries (json-parse-buffer :object-type 'alist
-                                            :array-type 'list
-                                            :null-object nil
-                                            :false-object nil)))
-            (dolist (entry entries)
-              (puthash (alist-get 'asn entry) entry table))))
-        (setq net-asn--table (cons key table))
-        table))))
+  (net--cached-file
+   net-asn-database-file 'asn-table
+   (lambda ()
+     (let ((table (make-hash-table :test #'eql :size 140000)))
+       (with-temp-buffer
+         (insert-file-contents net-asn-database-file)
+         (goto-char (point-min))
+         (let ((entries (json-parse-buffer :object-type 'alist
+                                           :array-type 'list
+                                           :null-object nil
+                                           :false-object nil)))
+           (dolist (entry entries)
+             (puthash (alist-get 'asn entry) entry table))))
+       table))))
 
 ;;;###autoload
 (defun net-asn-load-database ()
@@ -300,7 +274,6 @@ shape and falls back to the full parse for any other file."
 Use this when you inspect many AS numbers in one session.  The single
 lookup path scans the file for one object and needs no hash table."
   (interactive)
-  (setq net-asn--memo nil)
   (if (net-asn--table)
       (message "AS database loaded: %d entries"
                (hash-table-count (net-asn--table)))
@@ -308,29 +281,25 @@ lookup path scans the file for one object and needs no hash table."
 
 (defun net-asn-entry (asn)
   "Return the metadata alist of ASN, or nil."
-  (let ((key (net-asn--database-key)))
-    (cond
-     ((null key) nil)
-     ((and net-asn--table (equal (car net-asn--table) key))
-      (gethash asn (cdr net-asn--table)))
-     ((assoc (list key asn) net-asn--memo)
-      (let ((value (cdr (assoc (list key asn) net-asn--memo))))
-        (unless (eq value 'missing) value)))
-     (t
-      (let ((entry (net-asn--scan asn)))
-        ;; A file that does not put "asn" first defeats the scan, so a
-        ;; miss there needs the full parse.  Keep the scan cheap for
-        ;; the published shape, where a miss means "not in the file".
-        (unless (or entry (net-asn--scan-shape-p))
-          (setq entry (gethash asn (net-asn--table))))
-        (setq net-asn--memo
-              (cons (cons (list key asn) (or entry 'missing)) net-asn--memo))
-        entry)))))
+  (when (net-data-available-p net-asn-database-file)
+    (if-let* ((table (net--cached-file-value
+                      net-asn-database-file 'asn-table)))
+        (gethash asn table)
+      (let ((entry
+             (net--cached-file
+              net-asn-database-file (list 'asn-entry asn)
+              (lambda ()
+                (let ((entry (net-asn--scan asn)))
+                  ;; A file that does not put "asn" first defeats the
+                  ;; scan, so a miss there needs the full parse.  Keep
+                  ;; the scan cheap for the published shape, where a
+                  ;; miss means "not in the file".
+                  (unless (or entry (net-asn--scan-shape-p))
+                    (setq entry (gethash asn (net-asn--table))))
+                  (or entry 'missing))))))
+        (unless (eq entry 'missing) entry)))))
 
 ;;; IP addresses to AS numbers
-
-(defvar net-asn--range-cache nil
-  "Cons of (KEY . TEXT) with the decompressed IP to AS range table.")
 
 (defun net-asn--ip-file (version)
   "Return the IP to AS number range file of VERSION, or nil."
@@ -372,18 +341,12 @@ suffix."
   "Return the decompressed text of the range FILE.
 Decompress once and reuse the text while the file does not change,
 so a later lookup does not pay for the gzip pass again."
-  (let* ((attributes (file-attributes file))
-         (key (list file
-                    (file-attribute-modification-time attributes)
-                    (file-attribute-size attributes))))
-    (if (and net-asn--range-cache
-             (equal (car net-asn--range-cache) key))
-        (cdr net-asn--range-cache)
-      (let ((text (with-temp-buffer
-                    (net-asn--insert-range-file file)
-                    (buffer-string))))
-        (setq net-asn--range-cache (cons key text))
-        text))))
+  (net--cached-file
+   file 'asn-range
+   (lambda ()
+     (with-temp-buffer
+       (net-asn--insert-range-file file)
+       (buffer-string)))))
 
 (defun net-asn--range-fields ()
   "Return the fields of the range table row at point."

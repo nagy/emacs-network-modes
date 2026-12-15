@@ -59,9 +59,6 @@ The Nix package points this option at the nixpkgs copy."
   :type '(choice (const :tag "None" nil) file)
   :group 'net)
 
-(defvar net-domain--psl-cache nil
-  "Alist of (FILE MTIME SIZE . DATA) for parsed Public Suffix Lists.")
-
 ;;; Punycode
 
 (defun net-domain--punycode-digit (digit)
@@ -201,42 +198,35 @@ uses the Punycode form of the name, so the loader adds this alias."
   "Parse the Public Suffix List FILE.
 Return a plist with :icann and :private hash tables.  Each hash value
 is the section symbol `icann' or `private'."
-  (let* ((attributes (file-attributes file))
-         (key (list file
-                    (file-attribute-modification-time attributes)
-                    (file-attribute-size attributes)))
-         (cached (assoc key net-domain--psl-cache)))
-    (if cached
-        (cdr cached)
-      (let ((icann (make-hash-table :test #'equal :size 10000))
-            (private (make-hash-table :test #'equal :size 2000))
-            (section nil))
-        (with-temp-buffer
-          (insert-file-contents file)
-          (goto-char (point-min))
-          (while (not (eobp))
-            (let ((line (string-trim
-                         (buffer-substring-no-properties
-                          (line-beginning-position) (line-end-position)))))
-              (cond
-               ((string-match-p "BEGIN ICANN DOMAINS" line)
-                (setq section 'icann))
-               ((string-match-p "BEGIN PRIVATE DOMAINS" line)
-                (setq section 'private))
-               ((or (string-empty-p line) (string-prefix-p "//" line))
-                nil)
-               (section
-                (let ((table (if (eq section 'icann) icann private))
-                      (rule (downcase line)))
-                  (puthash rule section table)
-                  (when-let* ((alias (net-domain--psl-punycode rule)))
-                    (unless (gethash alias table)
-                      (puthash alias section table))))))
-            (forward-line 1)))
-        (let ((data (list :icann icann :private private)))
-          (setq net-domain--psl-cache
-                (cons (cons key data) net-domain--psl-cache))
-          data))))))
+  (net--cached-file
+   file 'domain-psl
+   (lambda ()
+     (let ((icann (make-hash-table :test #'equal :size 10000))
+           (private (make-hash-table :test #'equal :size 2000))
+           (section nil))
+       (with-temp-buffer
+         (insert-file-contents file)
+         (goto-char (point-min))
+         (while (not (eobp))
+           (let ((line (string-trim
+                        (buffer-substring-no-properties
+                         (line-beginning-position) (line-end-position)))))
+             (cond
+              ((string-match-p "BEGIN ICANN DOMAINS" line)
+               (setq section 'icann))
+              ((string-match-p "BEGIN PRIVATE DOMAINS" line)
+               (setq section 'private))
+              ((or (string-empty-p line) (string-prefix-p "//" line))
+               nil)
+              (section
+               (let ((table (if (eq section 'icann) icann private))
+                     (rule (downcase line)))
+                 (puthash rule section table)
+                 (when-let* ((alias (net-domain--psl-punycode rule)))
+                   (unless (gethash alias table)
+                     (puthash alias section table))))))
+           (forward-line 1)))
+       (list :icann icann :private private))))))
 
 (defun net-domain--psl-match (labels tables)
   "Find the public suffix of LABELS in the PSL TABLES.

@@ -300,6 +300,50 @@ with a key that matches every name.  `ffap-file-at-point' calls it
 with the file name it guessed, which the text property replaces."
   (get-text-property (point) 'net-file))
 
+;;; File cache
+
+(defvar net--file-cache nil
+  "Alist of (KEY . VALUE) for parsed database files.
+`net--cached-file' fills the alist, and `net-clear-caches' empties
+it.  KEY holds the file, its reader key, the modification time and
+the size, so an edited file reloads on its next use.")
+
+(defun net--file-cache-key (file key)
+  "Return the cache key of FILE under KEY, or nil when unreadable.
+KEY distinguishes the values that one file can yield: a symbol for
+one reader, or a list for a reader with variants."
+  (when (and (stringp file) (net-data-available-p file))
+    (let ((attributes (file-attributes file)))
+      (when attributes
+        (list file key
+              (file-attribute-modification-time attributes)
+              (file-attribute-size attributes))))))
+
+(defun net--cached-file (file key load)
+  "Return the cached value of FILE under KEY, or call LOAD.
+KEY distinguishes the values that one file can yield.  LOAD takes no
+arguments and returns the value to cache.  Return nil without calling
+LOAD when FILE is not readable.  A change of modification time or
+size gives a new key, so the next call loads FILE again."
+  (when-let* ((cache-key (net--file-cache-key file key)))
+    (let ((cell (assoc cache-key net--file-cache)))
+      (if cell
+          (cdr cell)
+        (let ((value (funcall load)))
+          (push (cons cache-key value) net--file-cache)
+          value)))))
+
+(defun net--cached-file-value (file key)
+  "Return the cached value of FILE under KEY without loading it."
+  (when-let* ((cache-key (net--file-cache-key file key))
+              (cell (assoc cache-key net--file-cache)))
+    (cdr cell)))
+
+(defun net-clear-caches ()
+  "Forget every parsed database file."
+  (interactive)
+  (setq net--file-cache nil))
+
 ;;; Kind registry
 
 (defun net-register-kind (kind plist)
@@ -1307,9 +1351,6 @@ derivation cannot be misread.")
 `uint' takes its size in bits and an optional little-endian flag, so
 `uint 16 t' is a 16-bit little-endian field.")
 
-(defvar net--binary-cache nil
-  "Alist of (FILE MTIME SIZE . TABLE) for packed range tables.")
-
 (defun net--binary-row-type (width numbers strings)
   "Return the Bindat type of one packed table row.
 WIDTH is the address width in bytes, NUMBERS the number of 32-bit
@@ -1389,27 +1430,16 @@ The table carries its own count, so one table size fits every file."
 LAYOUT is a plist with :width, :numbers and :strings.  Signal an
 error when FILE is packed but its layout differs, so a stale
 derivation cannot be read as the wrong table."
-  (when-let* ((attributes (and (net-data-available-p file)
-                               (file-attributes file)))
-              (key (list file
-                         (file-attribute-modification-time attributes)
-                         (file-attribute-size attributes))))
-    (let ((table (if-let* ((cached (assoc key net--binary-cache)))
-                     (cdr cached)
-                   (let ((parsed (net--binary-parse file)))
-                     (when parsed
-                       (setq net--binary-cache
-                             (cons (cons key parsed) net--binary-cache)))
-                     parsed))))
-      (when table
-        (dolist (property '(:width :numbers :strings))
-          (when (and (plist-member layout property)
-                     (not (equal (plist-get layout property)
-                                 (plist-get table property))))
-            (error "Packed table layout mismatch in %s: %s is %s, expected %s"
-                   file property (plist-get table property)
-                   (plist-get layout property))))
-        table))))
+  (when-let* ((table (net--cached-file file 'binary-table
+                                       (lambda () (net--binary-parse file)))))
+    (dolist (property '(:width :numbers :strings))
+      (when (and (plist-member layout property)
+                 (not (equal (plist-get layout property)
+                             (plist-get table property))))
+        (error "Packed table layout mismatch in %s: %s is %s, expected %s"
+               file property (plist-get table property)
+               (plist-get layout property))))
+    table))
 
 (defun net--binary-row-offset (table index)
   "Return the byte offset of TABLE row INDEX."

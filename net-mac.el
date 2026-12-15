@@ -91,12 +91,6 @@ MA-L, so the first file with a matching assignment wins.")
   "Known link-layer multicast and broadcast addresses.
 The longest matching prefix wins.")
 
-(defvar net-mac--registry-cache nil
-  "Alist of (KEY . TEXT) for the IEEE registry files.")
-
-(defvar net-mac--manuf-cache nil
-  "Cons of (KEY . TABLE) for the parsed Wireshark manuf file.")
-
 ;;; Parsing
 
 (defun net-mac-parse (string)
@@ -152,20 +146,12 @@ Return a plist with :octets, :bits and :hex, or nil."
 (defun net-mac--registry-text (path)
   "Return the text of the registry file PATH, or nil.
 Reload the text when the file changes."
-  (when (net-data-available-p path)
-    (let* ((attributes (file-attributes path))
-           (key (list path
-                      (file-attribute-modification-time attributes)
-                      (file-attribute-size attributes)))
-           (cached (assoc key net-mac--registry-cache)))
-      (if cached
-          (cdr cached)
-        (let ((text (with-temp-buffer
-                      (insert-file-contents path)
-                      (buffer-string))))
-          (setq net-mac--registry-cache
-                (cons (cons key text) net-mac--registry-cache))
-          text)))))
+  (net--cached-file
+   path 'mac-registry
+   (lambda ()
+     (with-temp-buffer
+       (insert-file-contents path)
+       (buffer-string)))))
 
 (defun net-mac--registry-row (file assignment)
   "Return the IEEE registry row for FILE at ASSIGNMENT, or nil.
@@ -204,49 +190,44 @@ Try the 36-bit, 28-bit and 24-bit assignment lengths in turn."
                                              entry))))))
 
 (defun net-mac--manuf-table ()
-  "Return (KEY . TABLE) with the parsed manuf file, or nil.
-TABLE maps \"BITS:PREFIX\" to a plist with :mask, :short and :long."
-  (when (net-data-available-p net-mac-manuf-file)
-    (let* ((attributes (file-attributes net-mac-manuf-file))
-           (key (list net-mac-manuf-file
-                      (file-attribute-modification-time attributes)
-                      (file-attribute-size attributes))))
-      (if (and net-mac--manuf-cache
-               (equal (car net-mac--manuf-cache) key))
-          (cdr net-mac--manuf-cache)
-        (let ((table (make-hash-table :test #'equal :size 20000)))
-          (with-temp-buffer
-            (insert-file-contents net-mac-manuf-file)
-            (goto-char (point-min))
-            (while (not (eobp))
-              (let ((line (buffer-substring-no-properties
-                           (line-beginning-position) (line-end-position))))
-                (unless (or (string-empty-p line) (string-prefix-p "#" line))
-                  (let ((fields (split-string line "\t")))
-                    (when (>= (length fields) 3)
-                      (let* ((field (string-trim (nth 0 fields)))
-                             (prefix field)
-                             (mask nil))
-                        (when (string-match
-                               "\\`\\([^/]+\\)/\\([0-9]+\\)\\'" field)
-                          (setq prefix (match-string 1 field))
-                          (setq mask (string-to-number (match-string 2 field))))
-                        (let* ((hex (upcase (replace-regexp-in-string
-                                             "[^0-9A-Fa-f]" "" prefix)))
-                               (bits (or mask (* 4 (length hex))))
-                               (length (/ bits 4)))
-                          (when (and (> bits 0)
-                                     (zerop (% bits 4))
-                                     (>= (length hex) length))
-                            (puthash
-                             (format "%d:%s" bits (substring hex 0 length))
-                             (list :mask bits
-                                   :short (nth 1 fields)
-                                   :long (nth 2 fields))
-                             table))))))))
-              (forward-line 1)))
-          (setq net-mac--manuf-cache (cons key table))
-          table)))))
+  "Return the parsed Wireshark manuf table, or nil.
+The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
+:long."
+  (net--cached-file
+   net-mac-manuf-file 'mac-manuf
+   (lambda ()
+     (let ((table (make-hash-table :test #'equal :size 20000)))
+       (with-temp-buffer
+         (insert-file-contents net-mac-manuf-file)
+         (goto-char (point-min))
+         (while (not (eobp))
+           (let ((line (buffer-substring-no-properties
+                        (line-beginning-position) (line-end-position))))
+             (unless (or (string-empty-p line) (string-prefix-p "#" line))
+               (let ((fields (split-string line "\t")))
+                 (when (>= (length fields) 3)
+                   (let* ((field (string-trim (nth 0 fields)))
+                          (prefix field)
+                          (mask nil))
+                     (when (string-match
+                            "\\`\\([^/]+\\)/\\([0-9]+\\)\\'" field)
+                       (setq prefix (match-string 1 field))
+                       (setq mask (string-to-number (match-string 2 field))))
+                     (let* ((hex (upcase (replace-regexp-in-string
+                                          "[^0-9A-Fa-f]" "" prefix)))
+                            (bits (or mask (* 4 (length hex))))
+                            (length (/ bits 4)))
+                       (when (and (> bits 0)
+                                  (zerop (% bits 4))
+                                  (>= (length hex) length))
+                         (puthash
+                          (format "%d:%s" bits (substring hex 0 length))
+                          (list :mask bits
+                                :short (nth 1 fields)
+                                :long (nth 2 fields))
+                          table))))))))
+           (forward-line 1)))
+       table))))
 
 (defun net-mac-manuf-entry (parsed)
   "Return the Wireshark manuf entry of PARSED, or nil."

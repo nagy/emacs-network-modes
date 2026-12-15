@@ -356,9 +356,6 @@ The `net-cidr-registry-file-v6` alias names the same option."
   :type '(choice (const :tag "None" nil) file)
   :group 'net)
 
-(defvar net-ip--registry-cache nil
-  "Alist of (FILE MTIME SIZE . ENTRIES) for parsed registry files.")
-
 (defun net-ip--registry-blocks (field)
   "Return the address blocks of the registry FIELD.
 The field can hold several comma separated blocks and a footnote
@@ -375,36 +372,28 @@ marker such as \" [2]\"."
 
 (defun net-ip--registry-entries (file)
   "Return the parsed registry entries of FILE, or nil."
-  (when (net-data-available-p file)
-    (let* ((attributes (file-attributes file))
-           (key (list file
-                      (file-attribute-modification-time attributes)
-                      (file-attribute-size attributes)))
-           (cached (assoc key net-ip--registry-cache)))
-      (if cached
-          (cdr cached)
-        (let ((entries nil))
-          (dolist (record (cdr (net--read-csv-file file)))
-            (when (>= (length record) 9)
-              (let ((name (nth 1 record))
-                    (rfc (nth 2 record))
-                    (source (nth 5 record))
-                    (destination (nth 6 record))
-                    (forwardable (nth 7 record))
-                    (global (nth 8 record)))
-                (dolist (block (net-ip--registry-blocks (nth 0 record)))
-                  (push (list :cidr block
-                              :name name
-                              :rfc rfc
-                              :source source
-                              :destination destination
-                              :forwardable forwardable
-                              :global global)
-                        entries)))))
-          (setq entries (nreverse entries))
-          (setq net-ip--registry-cache
-                (cons (cons key entries) net-ip--registry-cache))
-          entries)))))
+  (net--cached-file
+   file 'ip-registry
+   (lambda ()
+     (let ((entries nil))
+       (dolist (record (cdr (net--read-csv-file file)))
+         (when (>= (length record) 9)
+           (let ((name (nth 1 record))
+                 (rfc (nth 2 record))
+                 (source (nth 5 record))
+                 (destination (nth 6 record))
+                 (forwardable (nth 7 record))
+                 (global (nth 8 record)))
+             (dolist (block (net-ip--registry-blocks (nth 0 record)))
+               (push (list :cidr block
+                           :name name
+                           :rfc rfc
+                           :source source
+                           :destination destination
+                           :forwardable forwardable
+                           :global global)
+                     entries)))))
+       (nreverse entries)))))
 
 (defun net-ip-registry-entries (version)
   "Return the special-purpose registry entries of VERSION.

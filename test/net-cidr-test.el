@@ -71,7 +71,7 @@
               "192.0.2.0/24,Documentation,[RFC 5737],2010-01,N/A,"
               "True,False,False,False,False\n")
     (let ((net-cidr-registry-file net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (let ((matches (net-cidr-matching-entries (net-cidr-parse "192.0.2.128/25"))))
         (should (= (length matches) 1))
         (should (equal (plist-get (car matches) :name) "Documentation"))
@@ -89,7 +89,7 @@
               "\"192.0.0.170/32, 192.0.0.171/32\",NAT64/DNS64 Discovery,"
               "[RFC 8880],2013-02,N/A,False,False,False,False,True\n")
     (let ((net-ip-registry-file net-test--file)
-          (net-ip--registry-cache nil))
+          (net--file-cache nil))
       (should (equal (plist-get
                       (car (net-ip-matching-blocks
                             (plist-get (net-ip-parse "192.0.0.1") :value) 4))
