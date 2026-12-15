@@ -421,6 +421,9 @@ no RDAP identity, so the report carries none."
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-mac-inspect "net-mac" nil t)
+
 (net-define-kind mac
   :label "MAC"
   :description "MAC address"

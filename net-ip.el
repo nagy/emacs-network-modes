@@ -729,6 +729,9 @@ identity of the address.  `net--render-report' renders it, and
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-ip-inspect "net-ip" nil t)
+
 ;; The zone identifier follows a percent sign and holds an interface
 ;; name, so the character set needs every letter, not only a-f.
 (net-define-kind ip

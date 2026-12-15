@@ -625,6 +625,9 @@ identity of the number."
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-asn-inspect "net-asn" nil t)
+
 (net-define-kind asn
   :label "ASN"
   :description "autonomous system number"

@@ -294,6 +294,9 @@ identity of the prefix.  `net--render-report' renders it, and
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-cidr-inspect "net-cidr" nil t)
+
 (net-define-kind cidr
   :label "CIDR"
   :description "CIDR prefix"

@@ -52,5 +52,20 @@ kind for `net-inspect'."
   (dolist (kind '(ip cidr mac asn domain vsock))
     (should (net-kind-property kind :open))))
 
+(ert-deftest net-entry-test-kind-autoloads ()
+  "Every kind file declares its inspect command as an autoload."
+  (dolist (feature net--kind-features)
+    (let* ((kind (substring (symbol-name feature) 4))
+           (source (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name (format "%s.el" feature)))
+                     (buffer-string))))
+      (should (string-match-p
+               (format
+                "^;;;###autoload\n(autoload 'net-%s-inspect \"%s\" nil t)$"
+                (regexp-quote kind)
+                (regexp-quote (symbol-name feature)))
+               source)))))
+
 (provide 'network-modes-test)
 ;;; network-modes-test.el ends here

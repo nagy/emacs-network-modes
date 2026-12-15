@@ -426,6 +426,9 @@ identity of the name."
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-domain-inspect "net-domain" nil t)
+
 (net-define-kind domain
   :label "Domain"
   :description "domain name"

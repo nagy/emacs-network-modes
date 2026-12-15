@@ -229,6 +229,9 @@ has no RDAP identity, so the report carries none."
 
 ;;; Mode and entry points
 
+;;;###autoload
+(autoload 'net-vsock-inspect "net-vsock" nil t)
+
 (net-define-kind vsock
   :label "VSOCK"
   :description "AF_VSOCK address"
