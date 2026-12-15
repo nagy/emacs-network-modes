@@ -148,10 +148,6 @@ identity of the prefix.  `net--render-report' renders it, and
          (name (if best
                    (plist-get best :name)
                  "Global unicast (no special-purpose block)"))
-         (source-text (if csv
-                          "IANA special-purpose registry CSV"
-                        (concat "built-in table (set "
-                                "`net-ip-registry-file' for IANA data)")))
          (usable (if (= version 4)
                      (cond ((<= length 30) (- total 2))
                            ((= length 31) 2)
@@ -267,9 +263,12 @@ identity of the prefix.  `net--render-report' renders it, and
                              "yes (RFC 1918)"
                            "yes (RFC 4193)")
                        "no"))
-                    (net--text-row
-                     "Data source" :source source-text
-                     (when csv csv-file)))))
+                    (net--data-row
+                     "Data source" :source
+                     (and csv csv-file) nil
+                     (unless csv
+                       (concat "built-in table (set "
+                               "`net-ip-registry-file' for IANA data)"))))))
             (when (> (length matches) 1)
               (list :json :containingBlocks :heading "Containing Blocks"
                     :records

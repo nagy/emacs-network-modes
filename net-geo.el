@@ -146,14 +146,12 @@ not change.  Return nil when FILE is a packed table."
         (when-let* ((data (net-geo--data file version)))
           (net-geo--search (plist-get data :ranges) value))))))
 
-(defun net-geo-description (file version)
-  "Return a one-line description of the range FILE of VERSION."
-  (net-data-description
-   file
-   (format "%s ranges"
-           (or (plist-get (net-geo--table file version) :count)
-               (plist-get (net-geo--data file version) :count)
-               "?"))))
+(defun net-geo-detail (file version)
+  "Return the range count detail of the range FILE of VERSION."
+  (format "%s ranges"
+          (or (plist-get (net-geo--table file version) :count)
+              (plist-get (net-geo--data file version) :count)
+              "?")))
 
 
 

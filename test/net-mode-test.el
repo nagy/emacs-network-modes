@@ -480,6 +480,17 @@ A row owns a section of its own, and the index leaves it out."
                            (file-name-nondirectory net-test--file)
                            (format-time-string "%Y-%m-%d"))))))
 
+(ert-deftest net-mode-test-data-row-description ()
+  "A database row describes its file and keeps a fallback text."
+  (net-test--with-file "x"
+    (let ((row (net--data-row "Source" :source net-test--file "7 ranges")))
+      (should (equal (plist-get row :value)
+                     (net-data-description net-test--file "7 ranges")))
+      (should (equal (plist-get row :file) net-test--file)))
+    (let ((row (net--data-row "List" :list nil nil "unset")))
+      (should (equal (plist-get row :value) "unset"))
+      (should-not (plist-get row :file)))))
+
 (ert-deftest net-mode-test-data-row-ffap ()
   "A data row resolves through ffap without printing the full path."
   (net-test--with-file
@@ -493,12 +504,13 @@ A row owns a section of its own, and the index leaves it out."
       (with-current-buffer (net-cidr-inspect "192.0.2.0/24")
         (should (local-variable-p 'ffap-alist))
         ;; The row names the file without printing its path.
-        (should (string-match-p "IANA special-purpose registry CSV"
-                                (buffer-string)))
+        (should (string-match-p
+                 (regexp-quote (net-data-description net-test--file))
+                 (buffer-string)))
         (should-not (string-search net-test--file (buffer-string)))
         (goto-char (point-min))
         (let ((case-fold-search nil))
-          (search-forward "registry CSV"))
+          (search-forward (file-name-nondirectory net-test--file)))
         (backward-char)
         (should (equal (get-text-property (point) 'net-file)
                        net-test--file))
@@ -533,7 +545,7 @@ A row owns a section of its own, and the index leaves it out."
       (with-current-buffer (net-cidr-inspect "192.0.2.0/24")
         (goto-char (point-min))
         (let ((case-fold-search nil))
-          (search-forward "registry CSV"))
+          (search-forward (file-name-nondirectory net-test--file)))
         (backward-char)
         (let ((button (button-at (point))))
           (should (eq (button-get button 'action) #'net--open-file-button))

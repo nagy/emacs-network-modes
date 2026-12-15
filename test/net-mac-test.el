@@ -99,7 +99,12 @@
               (should (string-match-p "Cisco Systems" (buffer-string)))
               (should (string-match-p "MA-L" (buffer-string)))
               (should (string-match-p "00:00:0C/24" (buffer-string)))
-              (should (string-match-p "Organization address" (buffer-string))))))
+              (should (string-match-p "Organization address" (buffer-string)))
+              (should (string-match-p
+                       (regexp-quote
+                        (net-data-description
+                         (expand-file-name "oui.csv" directory)))
+                       (buffer-string))))))
       (delete-directory directory t))))
 
 (ert-deftest net-mac-test-manuf ()
@@ -127,7 +132,10 @@
             (should-not (net-mac-manuf-entry (net-mac-parse "02:00:00:00:00:01")))
             (with-current-buffer (net-mac-inspect "1c:87:76:d1:02:03")
               (should (string-match-p "Wireshark manuf" (buffer-string)))
-              (should (string-match-p "Qivivo" (buffer-string))))))
+              (should (string-match-p "Qivivo" (buffer-string)))
+              (should (string-match-p
+                       (regexp-quote (net-data-description file))
+                       (buffer-string))))))
       (delete-file file))))
 
 (ert-deftest net-mac-test-eui64 ()

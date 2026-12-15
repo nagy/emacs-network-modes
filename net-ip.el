@@ -647,10 +647,9 @@ address kind of VALUE."
               :heading "GeoIP"
               :rows (list (net--field-row "Country" :country country
                                           (or country "no match"))
-                          (net--text-row
-                           "Database" :source
-                           (net-geo-description file version)
-                           file)))))))
+                          (net--data-row
+                           "Database" :source file
+                           (net-geo-detail file version))))))))
 
 (defun net-ip--report-asn-section (parsed)
   "Return the origin AS section of PARSED, or nil without a database."
@@ -694,10 +693,9 @@ address kind of VALUE."
               :heading "Autonomous System"
               :rows (append
                      rows
-                     (list (net--text-row
-                            "Database" :source
-                            (net-asn-ip-description file version)
-                            file))))))))
+                     (list (net--data-row
+                            "Database" :source file
+                            (net-asn-ip-detail version)))))))))
 
 (defun net-ip-report (address)
   "Return the report of the IP ADDRESS.

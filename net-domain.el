@@ -375,8 +375,8 @@ Return nil when the list file is not available.  The plist holds
     (if (null fields)
         (list :json :publicSuffix
               :heading "Public Suffix"
-              :rows (list (net--text-row
-                           "List" :list
+              :rows (list (net--data-row
+                           "List" :list nil nil
                            "unset (customize `net-domain-psl-file')")))
       (let ((registrable (plist-get fields :registrable)))
         (list :json :publicSuffix
@@ -395,10 +395,8 @@ Return nil when the list file is not available.  The plist holds
                        (net--field-row
                         "Registrable domain" :registrable nil
                         "the name is itself a public suffix"))
-                     (net--text-row
-                      "List" :source
-                      (net-data-description net-domain-psl-file)
-                      net-domain-psl-file)))))))
+                     (net--data-row
+                      "List" :source net-domain-psl-file)))))))
 
 (defun net-domain-report (domain)
   "Return the report of the DOMAIN name.

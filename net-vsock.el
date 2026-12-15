@@ -164,8 +164,7 @@ vsock://CID:PORT with decimal or hexadecimal numbers."
   (when (net-data-available-p net-vsock-service-file)
     (let ((services (net-vsock--services (plist-get parsed :port)))
           (note (concat "AF_VSOCK ports are not assigned by IANA; "
-                        "this is informational."))
-          (source (net-data-description net-vsock-service-file)))
+                        "this is informational.")))
       (if (null services)
           (list :json :serviceNames
                 :heading "IANA Service Names"
@@ -174,12 +173,12 @@ vsock://CID:PORT with decimal or hexadecimal numbers."
                         "Service" :service nil
                         "none with this number")
                        (net--text-row "Note" :note note)
-                       (net--text-row "Database" :source source
+                       (net--data-row "Database" :source
                                       net-vsock-service-file)))
         (list :json :serviceNames
               :heading "IANA Service Names"
               :rows (list (net--text-row "Note" :note note)
-                          (net--text-row "Database" :source source
+                          (net--data-row "Database" :source
                                          net-vsock-service-file))
               :records
               (mapcar (lambda (row)

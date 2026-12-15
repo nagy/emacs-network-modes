@@ -133,9 +133,9 @@ readable when a file lacks the magic bytes.
   keeps none either.
 - Keep lines under 80 columns, docstrings included.
 - Every `define-derived-mode` form carries `:interactive nil`.
-- A row that names a database file carries the text and the path in
-  two members, and the text comes from `net-data-description`, so a
-  store copy reads as a pinned copy.
+- A row that names a database file comes from `net--data-row`, so the
+  text comes from `net-data-description` and a store copy reads as a
+  pinned copy.
 - Commit subject: one imperative sentence, optionally with a
   `scope:` prefix.
 - Put a new decision next to the code that enforces it, in the

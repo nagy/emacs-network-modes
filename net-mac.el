@@ -316,8 +316,8 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
   (if (not (net-mac--registry-available-p))
       (list :json :assignment
             :heading "Assignment"
-            :rows (list (net--text-row
-                         "Database" :database
+            :rows (list (net--data-row
+                         "Database" :database nil nil
                          "unset (customize `net-mac-registry-directory')")))
     (let ((vendor (net-mac-ieee-entry parsed)))
       (if (null vendor)
@@ -358,8 +358,8 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
                                (net--field-row
                                 "Organization address"
                                 :organizationAddress address))
-                             (net--text-row
-                              "Source" :source source
+                             (net--data-row
+                              "Source" :source
                               (expand-file-name
                                source net-mac-registry-directory))))))))))
 
@@ -374,10 +374,8 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
                                       (plist-get entry :long))
                       (net--field-row "Mask bits" :maskBits
                                       (plist-get entry :mask))
-                      (net--text-row
-                       "Source" :source
-                       (file-name-nondirectory net-mac-manuf-file)
-                       net-mac-manuf-file)))))
+                      (net--data-row
+                       "Source" :source net-mac-manuf-file)))))
 
 (defun net-mac--report-eui64-section (parsed)
   "Return the IPv6 interface identifier section of PARSED, or nil."

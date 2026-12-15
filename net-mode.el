@@ -968,6 +968,20 @@ without the buffer printing the path."
   (declare (pure t) (side-effect-free t))
   (plist-get row :display))
 
+(defun net--data-row (label key file &optional detail text)
+  "Return a text row for one database file.
+LABEL is the row label, KEY names the JSON member, and FILE is the
+database path or nil.  DETAIL names a count for
+`net-data-description'.  TEXT overrides the description, for an
+absent file or a missing entry.  A readable path becomes a button
+and `ffap' resolves the row without the buffer printing the path."
+  (net--text-row
+   label key
+   (or text
+       (and (stringp file)
+            (net-data-description file detail)))
+   file))
+
 (defun net--render-row (row)
   "Render one report ROW into the current buffer.
 The row carries both its display text and its typed value, so the

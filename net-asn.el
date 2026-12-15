@@ -432,10 +432,10 @@ range."
                       :start start
                       :end end)))))))))
 
-(defun net-asn-ip-description (file version)
-  "Return a one-line description of the range FILE of VERSION."
+(defun net-asn-ip-detail (version)
+  "Return the range count detail of the IP to AS table of VERSION."
   (let ((count (plist-get (net-asn--ip-table version) :count)))
-    (net-data-description file (and count (format "%s ranges" count)))))
+    (and count (format "%s ranges" count))))
 
 ;;; Report
 
@@ -494,10 +494,10 @@ range."
     (if (or (null entry) (null metadata))
         (list :json :metadata
               :heading "Metadata"
-              :rows (list (net--text-row
+              :rows (list (net--data-row
                            "Database" :database
-                           "no entry for this AS number"
-                           net-asn-database-file)))
+                           net-asn-database-file nil
+                           "no entry for this AS number")))
       (let* ((country-text (cond ((and code name)
                                   (format "%s (%s)" name code))
                                  (code code)
@@ -534,9 +534,8 @@ range."
                                            (alist-get 'lastModified metadata))
                            (net--field-row "Last announced" :lastAnnounced
                                            (alist-get 'lastAnnounced entry))
-                           (net--text-row
+                           (net--data-row
                             "Database" :database
-                            (net-data-description net-asn-database-file)
                             net-asn-database-file))))))))
 
 (defun net-asn--report-statistics-section (stats)
