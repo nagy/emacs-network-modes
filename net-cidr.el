@@ -292,50 +292,19 @@ identity of the prefix.  `net--render-report' renders it, and
                          (or zone
                              "not aligned to a label boundary")))))))))
 
-(defun net-cidr--display ()
-  "Render the CIDR prefix in the current buffer."
-  (net--render-report (net-cidr-report net--value)))
-
 ;;; Mode and entry points
 
-(define-derived-mode net-cidr-mode net-mode "Net CIDR"
-  "Major mode for inspecting one CIDR prefix.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-cidr-inspect (prefix)
-  "Inspect the CIDR PREFIX in a `net-cidr-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-cidr)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "CIDR prefix: "))))
-  (let ((parsed (net-cidr-parse prefix)))
-    (unless parsed
-      (user-error "Not a CIDR prefix: %s" prefix))
-    (net-display 'cidr (net-cidr-canonical parsed)
-                 #'net-cidr-mode #'net-cidr--display)))
-
-(defun net-cidr--sniff (string)
-  "Return the canonical form of STRING when it is a CIDR prefix."
-  (when (and (stringp string) (string-match-p "/" string))
-    (when-let* ((parsed (net-cidr-parse string)))
-      (net-cidr-canonical parsed))))
-
-(net-register-kind 'cidr
-                   '(:label "CIDR"
-                     :open net-cidr-inspect
-                     :report net-cidr-report
-                     :sniff net-cidr--sniff
-                     :priority 60))
-
-(put 'net-cidr 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9A-Fa-f:./" #'net-cidr-parse)))
-(put 'net-cidr 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-cidr)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind cidr
+  :label "CIDR"
+  :description "CIDR prefix"
+  :prompt "CIDR prefix: "
+  :priority 60
+  :parse net-cidr-parse
+  :canonical net-cidr-canonical
+  :report net-cidr-report
+  :prefilter (lambda (string) (string-match-p "/" string))
+  :thing-chars "0-9A-Fa-f:./"
+  :feature net-cidr)
 
 (provide 'net-cidr)
 ;;; net-cidr.el ends here

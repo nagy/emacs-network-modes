@@ -256,12 +256,14 @@ sections can carry the same label.")
 (defvar net-kinds nil
   "Alist of registered network address kinds.
 Each element is (KIND . PLIST).  PLIST holds :label, :open, :report,
-:sniff and :priority.  Mode files register themselves with
-`net-register-kind'.")
+:sniff, :priority, :mode, :parse, :thing, :thing-chars and :feature.
+A mode file registers itself with `net-define-kind'.")
 
 (defconst net--kind-features
   '(net-cidr net-mac net-vsock net-asn net-domain net-ip)
-  "Features to load before dispatching an unknown token.")
+  "Features to load before dispatching an unknown token.
+Each kind file appears here so `net-sniff' can load it before that
+file has registered its kind spec.")
 
 ;;; Data directory
 
@@ -346,17 +348,107 @@ size gives a new key, so the next call loads FILE again."
 
 ;;; Kind registry
 
+(defun net--kind-thing-bounds (kind)
+  "Return the bounds of the KIND address token around point."
+  (net--thing-bounds (net-kind-property kind :thing-chars)
+                     (net-kind-property kind :parse)))
+
+(defun net--install-kind-thing (kind thing)
+  "Install the `thing-at-point' properties of KIND on THING."
+  (put thing 'bounds-of-thing-at-point
+       (lambda ()
+         (net--kind-thing-bounds kind)))
+  (put thing 'thing-at-point
+       (lambda ()
+         (when-let* ((bounds (bounds-of-thing-at-point thing)))
+           (buffer-substring-no-properties (car bounds) (cdr bounds))))))
+
 (defun net-register-kind (kind plist)
   "Register address KIND with property list PLIST.
-PLIST keys are :label, :open, :report, :sniff and :priority.  :open
-is called with the canonical value string.  :report takes that
-string and returns the report plist, which `net-refresh' compares
-before it renders.  :sniff takes a string and returns the canonical
-value string when it recognizes it."
+PLIST keys are :label, :open, :report, :sniff, :priority, :mode,
+:parse, :thing, :thing-chars and :feature.  :open is called with the
+canonical value string.  :report takes that string and returns the
+report plist, which `net-refresh' compares before it renders.
+:sniff takes a string and returns the canonical value string when
+it recognizes it.  A PLIST with :parse and :thing-chars installs the
+`thing-at-point' properties of :thing, or of KIND when :thing is nil."
   (let ((cell (assq kind net-kinds)))
     (if cell
         (setcdr cell plist)
-      (setq net-kinds (append net-kinds (list (cons kind plist)))))))
+      (setq net-kinds (append net-kinds (list (cons kind plist))))))
+  (when (and (plist-get plist :parse)
+             (plist-get plist :thing-chars))
+    (net--install-kind-thing kind (or (plist-get plist :thing) kind))))
+
+(defmacro net-define-kind (kind &rest spec)
+  "Define and register the network address KIND from SPEC.
+KIND is the kind symbol, for example `ip'.  SPEC is a plist with
+:label, :description, :prompt, :priority, :parse, :canonical,
+:report, :thing-chars, :feature, an optional :prefilter predicate
+on the sniffed string and an optional :error-noun for the invalid
+value error."
+  (declare (indent 1))
+  (let* ((kind-name (symbol-name kind))
+         (prefix (concat "net-" kind-name))
+         (thing (intern prefix))
+         (mode (intern (concat prefix "-mode")))
+         (inspect (intern (concat prefix "-inspect")))
+         (sniff (intern (concat prefix "--sniff")))
+         (label (plist-get spec :label))
+         (description (plist-get spec :description))
+         (prompt (plist-get spec :prompt))
+         (priority (plist-get spec :priority))
+         (parse (plist-get spec :parse))
+         (canonical (plist-get spec :canonical))
+         (report (plist-get spec :report))
+         (thing-chars (plist-get spec :thing-chars))
+         (feature (plist-get spec :feature))
+         (prefilter (plist-get spec :prefilter))
+         (error-noun (or (plist-get spec :error-noun) description))
+         (error-article
+          (if (string-match-p "\\`[aeiouAEIOU]" error-noun) "an" "a"))
+         (sniff-article
+          (if (string-match-p "\\`[aeiouAEIOU]" description) "an" "a")))
+    `(progn
+       (define-derived-mode ,mode net-mode ,(format "Net %s" label)
+         ,(format "Major mode for inspecting one %s.\n\\{net-mode-map}"
+                  description)
+         :interactive nil)
+       (defun ,inspect (value)
+         ,(format "Inspect the %s VALUE in a `%s' buffer."
+                  description mode)
+         (interactive
+          (list (or (when-let* ((bounds (bounds-of-thing-at-point ',kind)))
+                      (buffer-substring-no-properties
+                       (car bounds) (cdr bounds)))
+                    (read-string ,prompt))))
+         (let ((parsed (,parse value)))
+           (unless parsed
+             (user-error ,(format "Not %s %s: %%s"
+                                  error-article error-noun)
+                         value))
+           (net-display ',kind (,canonical parsed))))
+       (defun ,sniff (string)
+         ,(format "Return the canonical form of STRING when it is %s %s."
+                  sniff-article description)
+         (when (and (stringp string)
+                    ,@(if prefilter
+                          (list `(funcall ,prefilter string))
+                        nil))
+           (when-let* ((parsed (,parse string)))
+             (,canonical parsed))))
+       (net-register-kind
+        ',kind
+        (list :label ,label
+              :open ',inspect
+              :report ',report
+              :sniff ',sniff
+              :priority ,priority
+              :mode ',mode
+              :parse ',parse
+              :thing ',thing
+              :thing-chars ,thing-chars
+              :feature ',feature)))))
 
 (defun net-kind-property (kind property)
   "Return a property of KIND.
@@ -423,15 +515,22 @@ its identity must survive a render that drops the repeat."
   "Return the inspect buffer name for KIND and VALUE."
   (format net-buffer-name-format (symbol-name kind) value))
 
-(defun net-display (kind value mode render)
-  "Show a KIND address VALUE in a MODE buffer rendered by RENDER.
+(defun net--render-kind ()
+  "Render the report of the current kind and value."
+  (net--render-report (funcall net--report-function net--value)))
+
+(defun net-display (kind value)
+  "Show a KIND address VALUE in its inspect buffer.
 Reuse and refresh the buffer when it already exists."
-  (let ((buffer (get-buffer-create (net--buffer-name kind value))))
+  (let ((buffer (get-buffer-create (net--buffer-name kind value)))
+        (mode (net-kind-property kind :mode)))
+    (unless mode
+      (user-error "No network mode registered for %s" kind))
     (with-current-buffer buffer
       (funcall mode)
       (setq net--kind kind
             net--value value
-            net--render-function render
+            net--render-function #'net--render-kind
             net--report-function (net-kind-property kind :report))
       (net-refresh))
     (pop-to-buffer buffer)
@@ -1862,9 +1961,8 @@ keeps `TAB' on the fold command, so `RET' still follows a button."
 
 (define-derived-mode net-mode magit-section-mode "Net"
   "Base major mode for inspecting a network address.
-A derived mode sets `net--render-function' to a function that calls
-`net--render-report' with its `net-KIND-report' value, and
-`net-json-view' shows that report as JSON.
+`net-define-kind' defines a derived mode and its inspect command;
+`net-json-view' shows the report of the inspected value as JSON.
 
 The parent mode supplies the section tree: `TAB' folds the section of
 point, `C-c TAB' cycles the fold of a section and its children, `n'

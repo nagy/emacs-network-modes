@@ -49,11 +49,16 @@ the buffer and the JSON view.
 
 ### Kind registry
 
-A mode file calls `net-register-kind` at load time with `:open`,
-`:report`, `:sniff` and `:priority`.  `net-sniff` loads a kind library
-on demand and tries the sniffers from the highest priority to the
-lowest, so a narrow syntax claims a token before a broad one.  A new
-kind takes a priority that matches how narrow its syntax is.
+A mode file calls `net-define-kind` once with its parser, canonicalizer,
+report builder, label, description, prompt, priority, thing rule,
+feature and optional sniffer prefilter.  The macro defines the derived
+mode, inspect command and sniffer, installs the thing-at-point
+properties through `net-register-kind` and records the spec in
+`net-kinds`.  `ol-net` reads `net-kinds` instead of keeping its own
+kind list.  `net-sniff` loads a kind library on demand and tries the
+sniffers from the highest priority to the lowest, so a narrow syntax
+claims a token before a broad one.  A new kind takes a priority that
+matches how narrow its syntax is.
 
 ### Reports
 

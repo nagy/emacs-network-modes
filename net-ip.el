@@ -727,51 +727,20 @@ identity of the address.  `net--render-report' renders it, and
                  (net-ip--report-geo-section parsed)
                  (net-ip--report-asn-section parsed))))))
 
-(defun net-ip--display ()
-  "Render the IP address in the current buffer."
-  (net--render-report (net-ip-report net--value)))
-
 ;;; Mode and entry points
-
-(define-derived-mode net-ip-mode net-mode "Net IP"
-  "Major mode for inspecting one IP address.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-ip-inspect (address)
-  "Inspect the IP ADDRESS in a `net-ip-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-ip)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "IP address: "))))
-  (let ((parsed (net-ip-parse address)))
-    (unless parsed
-      (user-error "Not an IP address: %s" address))
-    (net-display 'ip (net-ip-canonical parsed)
-                 #'net-ip-mode #'net-ip--display)))
-
-(defun net-ip--sniff (string)
-  "Return the canonical form of STRING when it is an IP address."
-  (when-let* ((parsed (net-ip-parse string)))
-    (net-ip-canonical parsed)))
-
-(net-register-kind 'ip
-                   '(:label "IP"
-                     :open net-ip-inspect
-                     :report net-ip-report
-                     :sniff net-ip--sniff
-                     :priority 40))
 
 ;; The zone identifier follows a percent sign and holds an interface
 ;; name, so the character set needs every letter, not only a-f.
-(put 'net-ip 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9A-Za-z:.%_-" #'net-ip-parse)))
-(put 'net-ip 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-ip)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind ip
+  :label "IP"
+  :description "IP address"
+  :prompt "IP address: "
+  :priority 40
+  :parse net-ip-parse
+  :canonical net-ip-canonical
+  :report net-ip-report
+  :thing-chars "0-9A-Za-z:.%_-"
+  :feature net-ip)
 
 (provide 'net-ip)
 ;;; net-ip.el ends here

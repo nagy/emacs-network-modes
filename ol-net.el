@@ -48,15 +48,6 @@
 (require 'net-mode)
 (require 'ol)
 
-(defconst ol-net-kinds
-  '(("net-ip" . ip)
-    ("net-cidr" . cidr)
-    ("net-mac" . mac)
-    ("net-asn" . asn)
-    ("net-domain" . domain)
-    ("net-vsock" . vsock))
-  "Org link types and the network address kinds they hold.")
-
 (defun ol-net--store-link (_interactive-p)
   "Store a network link for the current inspect buffer."
   (when (derived-mode-p 'net-mode)
@@ -86,10 +77,10 @@ KIND is nil for the dispatcher link, which sniffs the path."
    :export #'ol-net--export))
 
 (ol-net--configure "net" nil)
-(dolist (pair ol-net-kinds)
-  (let ((type (car pair))
-        (kind (cdr pair)))
-    (ol-net--configure type kind)))
+(net--load-kinds)
+(dolist (entry net-kinds)
+  (let ((kind (car entry)))
+    (ol-net--configure (format "net-%s" kind) kind)))
 
 (provide 'ol-net)
 ;;; ol-net.el ends here

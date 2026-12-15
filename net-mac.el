@@ -419,53 +419,23 @@ no RDAP identity, so the report carries none."
                  (net-mac--report-manuf-section parsed)
                  (net-mac--report-eui64-section parsed))))))
 
-(defun net-mac--display ()
-  "Render the MAC address in the current buffer."
-  (net--render-report (net-mac-report net--value)))
-
 ;;; Mode and entry points
 
-(define-derived-mode net-mac-mode net-mode "Net MAC"
-  "Major mode for inspecting one MAC address.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-mac-inspect (address)
-  "Inspect the MAC ADDRESS in a `net-mac-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-mac)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "MAC address: "))))
-  (let ((parsed (net-mac-parse address)))
-    (unless parsed
-      (user-error "Not a MAC address: %s" address))
-    (net-display 'mac (net-mac-canonical parsed)
-                 #'net-mac-mode #'net-mac--display)))
-
-(defun net-mac--sniff (string)
-  "Return the canonical form of STRING when it is a MAC address."
-  (when (and (stringp string)
-             (or (string-match-p "[:-]" string)
-                 (string-match-p "\\`[0-9A-Fa-f]\\{4\\}\\." string))
-             (not (string-match-p "/" string)))
-    (when-let* ((parsed (net-mac-parse string)))
-      (net-mac-canonical parsed))))
-
-(net-register-kind 'mac
-                   '(:label "MAC"
-                     :open net-mac-inspect
-                     :report net-mac-report
-                     :sniff net-mac--sniff
-                     :priority 55))
-
-(put 'net-mac 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9A-Fa-f:.-" #'net-mac-parse)))
-(put 'net-mac 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-mac)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind mac
+  :label "MAC"
+  :description "MAC address"
+  :prompt "MAC address: "
+  :priority 55
+  :parse net-mac-parse
+  :canonical net-mac-canonical
+  :report net-mac-report
+  :prefilter (lambda (string)
+               (and (or (string-match-p "[:-]" string)
+                        (string-match-p
+                         "\\`[0-9A-Fa-f]\\{4\\}\\." string))
+                    (not (string-match-p "/" string))))
+  :thing-chars "0-9A-Fa-f:.-"
+  :feature net-mac)
 
 (provide 'net-mac)
 ;;; net-mac.el ends here

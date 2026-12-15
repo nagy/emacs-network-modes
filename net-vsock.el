@@ -227,51 +227,20 @@ has no RDAP identity, so the report carries none."
                  (net-vsock--report-services-section parsed)
                  (net-vsock--report-structure-section))))))
 
-(defun net-vsock--display ()
-  "Render the vsock address in the current buffer."
-  (net--render-report (net-vsock-report net--value)))
-
 ;;; Mode and entry points
 
-(define-derived-mode net-vsock-mode net-mode "Net VSOCK"
-  "Major mode for inspecting one AF_VSOCK address.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-vsock-inspect (address)
-  "Inspect the vsock ADDRESS in a `net-vsock-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-vsock)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "vsock address (CID:PORT): "))))
-  (let ((parsed (net-vsock-parse address)))
-    (unless parsed
-      (user-error "Not a vsock address: %s" address))
-    (net-display 'vsock (net-vsock-canonical parsed)
-                 #'net-vsock-mode #'net-vsock--display)))
-
-(defun net-vsock--sniff (string)
-  "Return the canonical form of STRING when it is a vsock address."
-  (when (and (stringp string)
-             (string-match-p ":" string))
-    (when-let* ((parsed (net-vsock-parse string)))
-      (net-vsock-canonical parsed))))
-
-(net-register-kind 'vsock
-                   '(:label "VSOCK"
-                     :open net-vsock-inspect
-                     :report net-vsock-report
-                     :sniff net-vsock--sniff
-                     :priority 50))
-
-(put 'net-vsock 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9A-Za-z:/-" #'net-vsock-parse)))
-(put 'net-vsock 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-vsock)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind vsock
+  :label "VSOCK"
+  :description "AF_VSOCK address"
+  :error-noun "vsock address"
+  :prompt "vsock address (CID:PORT): "
+  :priority 50
+  :parse net-vsock-parse
+  :canonical net-vsock-canonical
+  :report net-vsock-report
+  :prefilter (lambda (string) (string-match-p ":" string))
+  :thing-chars "0-9A-Za-z:/-"
+  :feature net-vsock)
 
 (provide 'net-vsock)
 ;;; net-vsock.el ends here

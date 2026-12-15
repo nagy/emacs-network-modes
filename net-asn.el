@@ -623,53 +623,22 @@ identity of the number."
                  (net-asn--report-statistics-section stats)
                  (net-asn--report-connectivity-section stats))))))
 
-(defun net-asn--display ()
-  "Render the AS number in the current buffer."
-  (net--render-report (net-asn-report net--value)))
-
 ;;; Mode and entry points
 
-(define-derived-mode net-asn-mode net-mode "Net ASN"
-  "Major mode for inspecting one autonomous system number.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-asn-inspect (asn)
-  "Inspect the autonomous system number ASN in a `net-asn-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-asn)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "AS number: "))))
-  (let ((parsed (net-asn-parse asn)))
-    (unless parsed
-      (user-error "Not an AS number: %s" asn))
-    (net-display 'asn (net-asn-canonical parsed)
-                 #'net-asn-mode #'net-asn--display)))
-
-(defun net-asn--sniff (string)
-  "Return the canonical form of STRING when it looks like an AS number.
-Only the explicit AS notation qualifies, with or without ASDOT, so a
-bare integer or a version-like token stays unclaimed."
-  (when (and (stringp string)
-             (string-match-p "\\`[Aa][Ss][0-9]+\\(?:\\.[0-9]+\\)?\\'" string))
-    (when-let* ((parsed (net-asn-parse string)))
-      (net-asn-canonical parsed))))
-
-(net-register-kind 'asn
-                   '(:label "ASN"
-                     :open net-asn-inspect
-                     :report net-asn-report
-                     :sniff net-asn--sniff
-                     :priority 45))
-
-(put 'net-asn 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9AaSs." #'net-asn-parse)))
-(put 'net-asn 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-asn)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind asn
+  :label "ASN"
+  :description "autonomous system number"
+  :error-noun "AS number"
+  :prompt "AS number: "
+  :priority 45
+  :parse net-asn-parse
+  :canonical net-asn-canonical
+  :report net-asn-report
+  :prefilter (lambda (string)
+               (string-match-p
+                "\\`[Aa][Ss][0-9]+\\(?:\\.[0-9]+\\)?\\'" string))
+  :thing-chars "0-9AaSs."
+  :feature net-asn)
 
 (provide 'net-asn)
 ;;; net-asn.el ends here

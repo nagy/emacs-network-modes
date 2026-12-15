@@ -53,13 +53,7 @@
 ;;; Code:
 
 (require 'net-mode)
-(require 'net-geo)
-(require 'net-ip)
-(require 'net-cidr)
-(require 'net-mac)
-(require 'net-asn)
-(require 'net-domain)
-(require 'net-vsock)
+(net--load-kinds)
 
 (provide 'network-modes)
 ;;; network-modes.el ends here

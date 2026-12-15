@@ -48,6 +48,20 @@
   (should-not (net-sniff "not an address"))
   (should-not (net-sniff "300.1.1.1")))
 
+(ert-deftest net-mode-test-kind-spec ()
+  "Each kind spec generates its mode, inspect command and thing."
+  (dolist (kind '(ip cidr mac asn domain vsock))
+    (let ((plist (cdr (assq kind net-kinds))))
+      (should (eq (plist-get plist :feature)
+                  (intern (format "net-%s" kind))))
+      (should (eq (plist-get plist :thing) (plist-get plist :feature)))
+      (should (fboundp (plist-get plist :open)))
+      (should (fboundp (plist-get plist :mode)))
+      (should (fboundp (plist-get plist :sniff)))
+      (should (plist-get plist :parse))
+      (should (plist-get plist :thing-chars))
+      (should (get (plist-get plist :thing) 'bounds-of-thing-at-point)))))
+
 (ert-deftest net-mode-test-sniff-ipv6-not-mac ()
   "An IPv6 address stays an IP address even with 12 hex digits."
   (should (equal (net-sniff "::1:2:3:4:5:6") '(ip . "::1:2:3:4:5:6"))))

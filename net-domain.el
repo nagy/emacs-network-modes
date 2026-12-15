@@ -424,53 +424,22 @@ identity of the name."
                  (net-domain--report-label-section parsed)
                  (net-domain--report-psl-section parsed))))))
 
-(defun net-domain--display ()
-  "Render the domain name in the current buffer."
-  (net--render-report (net-domain-report net--value)))
-
 ;;; Mode and entry points
 
-(define-derived-mode net-domain-mode net-mode "Net Domain"
-  "Major mode for inspecting one domain name.
-\\{net-mode-map}"
-  :interactive nil)
-
-;;;###autoload
-(defun net-domain-inspect (domain)
-  "Inspect the DOMAIN name in a `net-domain-mode' buffer."
-  (interactive
-   (list (or (when-let* ((bounds (bounds-of-thing-at-point 'net-domain)))
-               (buffer-substring-no-properties (car bounds) (cdr bounds)))
-             (read-string "Domain: "))))
-  (let ((parsed (net-domain-parse domain)))
-    (unless parsed
-      (user-error "Not a domain name: %s" domain))
-    (net-display 'domain (net-domain-canonical parsed)
-                 #'net-domain-mode #'net-domain--display)))
-
-(defun net-domain--sniff (string)
-  "Return the canonical form of STRING when it is a domain name."
-  (when (and (stringp string)
-             (string-match-p "\\." string)
-             (not (string-match-p "[:/]" string))
-             (not (string-match-p "\\`[0-9.]+\\'" string)))
-    (when-let* ((parsed (net-domain-parse string)))
-      (net-domain-canonical parsed))))
-
-(net-register-kind 'domain
-                   '(:label "Domain"
-                     :open net-domain-inspect
-                     :report net-domain-report
-                     :sniff net-domain--sniff
-                     :priority 10))
-
-(put 'net-domain 'bounds-of-thing-at-point
-     (lambda ()
-       (net--thing-bounds "0-9A-Za-z._-" #'net-domain-parse)))
-(put 'net-domain 'thing-at-point
-     (lambda ()
-       (when-let* ((bounds (bounds-of-thing-at-point 'net-domain)))
-         (buffer-substring-no-properties (car bounds) (cdr bounds)))))
+(net-define-kind domain
+  :label "Domain"
+  :description "domain name"
+  :prompt "Domain: "
+  :priority 10
+  :parse net-domain-parse
+  :canonical net-domain-canonical
+  :report net-domain-report
+  :prefilter (lambda (string)
+               (and (string-match-p "\\." string)
+                    (not (string-match-p "[:/]" string))
+                    (not (string-match-p "\\`[0-9.]+\\'" string))))
+  :thing-chars "0-9A-Za-z._-"
+  :feature net-domain)
 
 (provide 'net-domain)
 ;;; net-domain.el ends here

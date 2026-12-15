@@ -45,10 +45,8 @@ kind for `net-inspect'."
     (should (string-match-p
              "^;; Package-Requires: ((emacs \"31\\.1\") (magit-section \"3\\.0\\.0\"))$"
              source))
-    (dolist (feature (cons 'net-mode net--kind-features))
-      (should (string-match-p
-               (format "^(require '%s)$" (regexp-quote (symbol-name feature)))
-               source)))
+    (should (string-match-p "^(require 'net-mode)$" source))
+    (should (string-match-p "^(net--load-kinds)$" source))
     (should (string-match-p "^(provide 'network-modes)$" source)))
   (should (featurep 'network-modes))
   (dolist (kind '(ip cidr mac asn domain vsock))
