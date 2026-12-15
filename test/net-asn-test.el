@@ -140,6 +140,31 @@
         (should (string-match-p "Upstream Providers\\s-+AS174, AS3356"
                                 (buffer-string)))))))
 
+(ert-deftest net-asn-test-connectivity-fields ()
+  "Connectivity counts reach the buffer and the JSON under their keys."
+  (net-test--with-file
+      (concat "[{\"asn\":1,\"metadata\":{\"handle\":\"A\"},"
+              "\"stats\":{\"connectivity\":{\"providers\":4,"
+              "\"customers\":2,\"peers\":3,\"degree\":9,"
+              "\"reach\":100,\"providerAsns\":[174]}}}]")
+    (let ((net-asn-database-file net-test--file)
+          (net--file-cache nil))
+      (with-current-buffer (net-asn-inspect "AS1")
+        (should (string-match-p "Providers\\s-+4" (buffer-string)))
+        (should (string-match-p "Customers\\s-+2" (buffer-string))))
+      (let* ((report (net-asn-report "AS1"))
+             (section (seq-find
+                       (lambda (candidate)
+                         (eq (plist-get candidate :json) :connectivity))
+                       (plist-get report :sections)))
+             (object (net--report-object section)))
+        (should (= (cdr (assoc "providers" object)) 4))
+        (should (= (cdr (assoc "customers" object)) 2))
+        (should (= (cdr (assoc "peers" object)) 3))
+        (should (= (cdr (assoc "degree" object)) 9))
+        (should (= (cdr (assoc "reach" object)) 100))
+        (should (equal (cdr (assoc "upstreamProviders" object)) '(174)))))))
+
 (defconst net-test--ip2asn
   (concat "1.0.0.0\t1.0.0.255\t13335\tUS\tCLOUDFLARENET\n"
           "1.0.1.0\t1.0.3.255\t0\tNone\tNot routed\n"

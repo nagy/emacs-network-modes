@@ -253,28 +253,29 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
       (setq value (+ (* value 256) octet)))
     (list :json :address
           :heading "Address"
-          :items (delq nil
-                       (list '(:field "Normalized" :canonical)
-                             '(:field "Uppercase" :uppercase)
-                             '(:field "Hyphenated" :hyphenated)
-                             (when (= bits 48)
-                               '(:field "Cisco" :cisco))
-                             '(:field "Bare hex" :hex)
-                             '(:field "Integer" :integer)
-                             '(:field "Bits" :bits)))
-          :canonical (net-mac-canonical parsed)
-          :uppercase (net-mac--prefix-string hex (/ bits 4))
-          :hyphenated (mapconcat #'downcase
-                                 (split-string (net-mac-canonical parsed) ":")
-                                 "-")
-          :cisco (when (= bits 48)
-                   (format "%s.%s.%s"
-                           (substring hex 0 4)
-                           (substring hex 4 8)
-                           (substring hex 8 12)))
-          :hex hex
-          :integer value
-          :bits bits)))
+          :rows (delq nil
+                      (list
+                       (net--field-row "Normalized" :canonical
+                                       (net-mac-canonical parsed))
+                       (net--field-row
+                        "Uppercase" :uppercase
+                        (net-mac--prefix-string hex (/ bits 4)))
+                       (net--field-row
+                        "Hyphenated" :hyphenated
+                        (mapconcat #'downcase
+                                   (split-string
+                                    (net-mac-canonical parsed) ":")
+                                   "-"))
+                       (when (= bits 48)
+                         (net--field-row
+                          "Cisco" :cisco
+                          (format "%s.%s.%s"
+                                  (substring hex 0 4)
+                                  (substring hex 4 8)
+                                  (substring hex 8 12))))
+                       (net--field-row "Bare hex" :hex hex)
+                       (net--field-row "Integer" :integer value)
+                       (net--field-row "Bits" :bits bits))))))
 
 (defun net-mac--report-flags-section (parsed)
   "Return the bit field section of PARSED."
@@ -291,87 +292,92 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
           (setq special (cdr entry)))))
     (list :json :flags
           :heading "Flags"
-          :items (delq nil
-                       (list '(:field "Address type" :multicast :addressType)
-                             '(:field "Administration" :local :administration)
-                             '(:field "I/G bit" :intraGroupBit)
-                             '(:field "U/L bit" :universalLocalBit)
-                             (when special '(:field "Special" :special))))
-          :multicast (if multicast t :json-false)
-          :addressType (if multicast "multicast" "unicast")
-          :local (if local t :json-false)
-          :administration (if local
-                              "locally administered"
-                            "universally administered (OUI)")
-          :intraGroupBit (if multicast 1 0)
-          :universalLocalBit (if local 1 0)
-          :special special)))
+          :rows (delq nil
+                      (list
+                       (net--field-row
+                        "Address type" :multicast
+                        (if multicast t :json-false)
+                        (if multicast "multicast" "unicast"))
+                       (net--field-row
+                        "Administration" :local
+                        (if local t :json-false)
+                        (if local
+                            "locally administered"
+                          "universally administered (OUI)"))
+                       (net--field-row "I/G bit" :intraGroupBit
+                                       (if multicast 1 0))
+                       (net--field-row "U/L bit" :universalLocalBit
+                                       (if local 1 0))
+                       (when special
+                         (net--field-row "Special" :special special)))))))
 
 (defun net-mac--report-assignment-section (parsed)
   "Return the assignment section of PARSED."
   (if (not (net-mac--registry-available-p))
       (list :json :assignment
             :heading "Assignment"
-            :items (list '(:text "Database" :database))
-            :database "unset (customize `net-mac-registry-directory')")
+            :rows (list (net--text-row
+                         "Database" :database
+                         "unset (customize `net-mac-registry-directory')")))
     (let ((vendor (net-mac-ieee-entry parsed)))
       (if (null vendor)
           (list :json :assignment
                 :heading "Assignment"
-                :items (list '(:field "Prefix" :prefix :prefixText))
-                :prefix nil
-                :prefixText "not assigned")
+                :rows (list (net--field-row
+                             "Prefix" :prefix nil "not assigned")))
         (let* ((prefix (car vendor))
                (entry (cdr vendor))
                (registry (plist-get entry :registry))
                (address (plist-get entry :address))
+               (source (plist-get entry :file))
                (prefix-text (format "%s/%d"
                                     (net-mac--prefix-string
                                      prefix (length prefix))
                                     (* 4 (length prefix)))))
           (list :json :assignment
                 :heading "Assignment"
-                :items (delq nil
-                             (list '(:field "Prefix" :prefix)
-                                   '(:field "Vendor" :vendor)
-                                   '(:field "Registry" :registry)
-                                   '(:field "Block size" :blockSize)
-                                   (when (and address
-                                              (not (string-empty-p address)))
-                                     '(:field "Organization address"
-                                              :organizationAddress))
-                                   '(:text "Source" :source :sourceFile)))
-                :prefix prefix-text
-                :vendor (plist-get entry :name)
-                :registry registry
-                :blockSize (pcase registry
-                             ("MA-L" "2^24 addresses")
-                             ("MA-M" "2^20 addresses")
-                             ("MA-S" "2^12 addresses")
-                             ("IAB" "2^12 addresses")
-                             ("CID" "2^24 addresses (company ID)")
-                             (_ "unknown"))
-                :organizationAddress (and address
-                                          (not (string-empty-p address))
-                                          address)
-                :source (plist-get entry :file)
-                :sourceFile (expand-file-name (plist-get entry :file)
-                                              net-mac-registry-directory)))))))
+                :rows (delq nil
+                            (list
+                             (net--field-row "Prefix" :prefix
+                                             prefix-text)
+                             (net--field-row "Vendor" :vendor
+                                             (plist-get entry :name))
+                             (net--field-row "Registry" :registry
+                                             registry)
+                             (net--field-row
+                              "Block size" :blockSize
+                              (pcase registry
+                                ("MA-L" "2^24 addresses")
+                                ("MA-M" "2^20 addresses")
+                                ("MA-S" "2^12 addresses")
+                                ("IAB" "2^12 addresses")
+                                ("CID" "2^24 addresses (company ID)")
+                                (_ "unknown")))
+                             (when (and address
+                                        (not (string-empty-p address)))
+                               (net--field-row
+                                "Organization address"
+                                :organizationAddress address))
+                             (net--text-row
+                              "Source" :source source
+                              (expand-file-name
+                               source net-mac-registry-directory))))))))))
 
 (defun net-mac--report-manuf-section (parsed)
   "Return the Wireshark manuf section of PARSED, or nil."
   (when-let* ((entry (net-mac-manuf-entry parsed)))
     (list :json :manuf
           :heading "Wireshark manuf"
-          :items (list '(:field "Short name" :shortName)
-                       '(:field "Long name" :longName)
-                       '(:field "Mask bits" :maskBits)
-                       '(:text "Source" :source :sourceFile))
-          :shortName (plist-get entry :short)
-          :longName (plist-get entry :long)
-          :maskBits (plist-get entry :mask)
-          :source (file-name-nondirectory net-mac-manuf-file)
-          :sourceFile net-mac-manuf-file)))
+          :rows (list (net--field-row "Short name" :shortName
+                                      (plist-get entry :short))
+                      (net--field-row "Long name" :longName
+                                      (plist-get entry :long))
+                      (net--field-row "Mask bits" :maskBits
+                                      (plist-get entry :mask))
+                      (net--text-row
+                       "Source" :source
+                       (file-name-nondirectory net-mac-manuf-file)
+                       net-mac-manuf-file)))))
 
 (defun net-mac--report-eui64-section (parsed)
   "Return the IPv6 interface identifier section of PARSED, or nil."
@@ -389,10 +395,11 @@ The table maps \"BITS:PREFIX\" to a plist with :mask, :short and
                              identifier ":")))
       (list :json :ipv6
             :heading "IPv6"
-            :items (list '(:field "Modified EUI-64" :modifiedEui64)
-                         '(:link "Link-local address" ip :linkLocal))
-            :modifiedEui64 eui64
-            :linkLocal (net-ip-format value 6)))))
+            :rows (list (net--field-row "Modified EUI-64"
+                                        :modifiedEui64 eui64)
+                        (net--link-row
+                         "Link-local address" 'ip :linkLocal
+                         (net-ip-format value 6)))))))
 
 (defun net-mac-report (address)
   "Return the report of the MAC ADDRESS.

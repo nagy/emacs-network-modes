@@ -515,7 +515,9 @@ A row owns a section of its own, and the index leaves it out."
                          (lambda (candidate)
                            (eq (plist-get candidate :json) :classification))
                          (plist-get report :sections))))
-          (should (equal (plist-get section :sourceFile)
+          (should (equal (plist-get
+                          (net-test--section-row section :source)
+                          :file)
                          net-test--file)))))))
 
 (ert-deftest net-mode-test-data-row-opens-file ()
@@ -548,18 +550,32 @@ A row owns a section of its own, and the index leaves it out."
     (when (string-match-p "\\`\\*net-.*\\* JSON\\'" (buffer-name buffer))
       (kill-buffer buffer))))
 
+(defun net-test--section-row (section key)
+  "Return the first row of SECTION with JSON KEY."
+  (seq-find (lambda (row) (eq (plist-get row :key) key))
+            (plist-get section :rows)))
+
 (ert-deftest net-mode-test-report-keys ()
-  "A report holds typed values under JSON keys."
+  "A report holds typed values and display text in one row."
   (let* ((report (net-cidr-report "192.0.2.0/24"))
          (rdap (plist-get report :rdap))
          (sections (plist-get report :sections))
          (prefix (car sections))
-         (classification (cadr sections)))
+         (classification (cadr sections))
+         (private (net-test--section-row classification :private)))
     (should (equal (plist-get rdap :objectClassName) "ip network"))
     (should (equal (plist-get rdap :ipVersion) "v4"))
-    (should (= (plist-get prefix :totalAddresses) 256))
-    (should (= (plist-get prefix :usableHosts) 254))
-    (should (eq (plist-get classification :private) :json-false))
+    (should (= (plist-get (net-test--section-row prefix :totalAddresses)
+                          :value)
+               256))
+    (should (= (plist-get (net-test--section-row prefix :usableHosts)
+                          :value)
+               254))
+    (should (eq (plist-get private :value) :json-false))
+    (should (equal (plist-get private :display) "no"))
+    (should (eq (cdr (assoc "private"
+                            (net--report-object classification)))
+                :json-false))
     (should (equal (plist-get report :rdap-type) "ip"))))
 
 (ert-deftest net-mode-test-report-every-kind ()
@@ -577,6 +593,39 @@ A row owns a section of its own, and the index leaves it out."
       (dolist (section (plist-get report :sections))
         (should (keywordp (plist-get section :json)))
         (should (stringp (plist-get section :heading)))))))
+
+(ert-deftest net-mode-test-report-row-schema ()
+  "Every report row holds its value and display text once."
+  (dolist (form '((net-ip-report "192.0.2.1")
+                  (net-cidr-report "192.0.2.0/24")
+                  (net-mac-report "00:00:5e:00:53:01")
+                  (net-asn-report "AS13335")
+                  (net-domain-report "example.com")
+                  (net-vsock-report "2:1024")))
+    (let ((report (eval form t)))
+      (dolist (section (plist-get report :sections))
+        (should-not (plist-member section :items))
+        (let ((rows (append (plist-get section :rows)
+                            (apply #'append
+                                   (mapcar (lambda (record)
+                                             (plist-get record :rows))
+                                           (plist-get section :records))))))
+          (should rows)
+          (dolist (row rows)
+            (should (memq (plist-get row :type)
+                          '(:field :link :links :text)))
+            (should (plist-member row :label))
+            (should (plist-member row :key))
+            (should (plist-member row :value))
+            (should (plist-member row :display))))
+        (let ((object (net--report-object section)))
+          (dolist (row (plist-get section :rows))
+            (when (keywordp (plist-get row :key))
+              (should (equal (cdr (assoc (net--json-name
+                                          (plist-get row :key))
+                                         object))
+                             (net--json-value
+                              (plist-get row :value)))))))))))
 
 (ert-deftest net-mode-test-report-rdap-identity ()
   "RDAP identities use the object class names of the registry."
@@ -1078,9 +1127,9 @@ row is not a link when the file is missing."
   (with-temp-buffer
     (net-mode)
     (let ((inhibit-read-only t))
-      (net--render-item '(:text "Source" :source :sourceFile)
-                        '(:source "as-ranges-v4.bin"
-                          :sourceFile "/nonexistent/as-ranges-v4.bin")))
+      (net--render-row
+       (net--text-row "Source" :source "as-ranges-v4.bin"
+                      "/nonexistent/as-ranges-v4.bin")))
     (should-not (net-test--buttons))))
 
 (ert-deftest net-mode-test-text-links-url ()

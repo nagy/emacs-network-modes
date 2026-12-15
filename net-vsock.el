@@ -143,68 +143,65 @@ vsock://CID:PORT with decimal or hexadecimal numbers."
          (any (= port 4294967295)))
     (list :json :address
           :heading "VSOCK"
-          :items (list '(:field "Address" :address)
-                       '(:field "CID" :cid)
-                       '(:field "CID (hex)" :cidHex)
-                       '(:field "CID meaning" :cidMeaning)
-                       '(:field "Port" :port)
-                       '(:field "Port (hex)" :portHex)
-                       '(:field "Port meaning" :portAny :portMeaning))
-          :address (net-vsock-canonical parsed)
-          :cid cid
-          :cidHex (format "0x%x" cid)
-          :cidMeaning (alist-get cid net-vsock--cid-names)
-          :port port
-          :portHex (format "0x%x" port)
-          :portAny (if any t :json-false)
-          :portMeaning (if any "VMADDR_PORT_ANY" "not VMADDR_PORT_ANY"))))
+          :rows (list
+                 (net--field-row "Address" :address
+                                 (net-vsock-canonical parsed))
+                 (net--field-row "CID" :cid cid)
+                 (net--field-row "CID (hex)" :cidHex
+                                 (format "0x%x" cid))
+                 (net--field-row "CID meaning" :cidMeaning
+                                 (alist-get cid net-vsock--cid-names))
+                 (net--field-row "Port" :port port)
+                 (net--field-row "Port (hex)" :portHex
+                                 (format "0x%x" port))
+                 (net--field-row
+                  "Port meaning" :portAny
+                  (if any t :json-false)
+                  (if any "VMADDR_PORT_ANY" "not VMADDR_PORT_ANY"))))))
 
 (defun net-vsock--report-services-section (parsed)
   "Return the IANA service section of PARSED, or nil."
   (when (net-data-available-p net-vsock-service-file)
-    (let ((rows (net-vsock--services (plist-get parsed :port))))
-      (if (null rows)
+    (let ((services (net-vsock--services (plist-get parsed :port)))
+          (note (concat "AF_VSOCK ports are not assigned by IANA; "
+                        "this is informational."))
+          (source (net-data-description net-vsock-service-file)))
+      (if (null services)
           (list :json :serviceNames
                 :heading "IANA Service Names"
-                :items (list '(:field "Service" :service :serviceText)
-                             '(:text "Note" :note)
-                             '(:text "Database" :source :sourceFile))
-                :service nil
-                :serviceText "none with this number"
-                :source (net-data-description net-vsock-service-file)
-                :sourceFile net-vsock-service-file
-                :note (concat "AF_VSOCK ports are not assigned by IANA; "
-                              "this is informational."))
+                :rows (list
+                       (net--field-row
+                        "Service" :service nil
+                        "none with this number")
+                       (net--text-row "Note" :note note)
+                       (net--text-row "Database" :source source
+                                      net-vsock-service-file)))
         (list :json :serviceNames
               :heading "IANA Service Names"
-              :items (list '(:text "Note" :note)
-                           '(:text "Database" :source :sourceFile))
-              :source (net-data-description net-vsock-service-file)
-              :sourceFile net-vsock-service-file
-              :note (concat "AF_VSOCK ports are not assigned by IANA; "
-                            "this is informational.")
+              :rows (list (net--text-row "Note" :note note)
+                          (net--text-row "Database" :source source
+                                         net-vsock-service-file))
               :records
               (mapcar (lambda (row)
                         (let ((name (or (plist-get row :name) "unnamed"))
-                              (transport (or (plist-get row :transport) "?")))
-                          (list :items
-                                (list (list :field
-                                            (format "%s/%s" name transport)
-                                            (or (plist-get row :description)
-                                                "")))
-                                :json (list :name (plist-get row :name)
-                                            :transport
-                                            (plist-get row :transport)
-                                            :description
-                                            (plist-get row :description)))))
-                      rows))))))
+                              (transport (or (plist-get row :transport) "?"))
+                              (description (plist-get row :description)))
+                          (list
+                           :rows (list (net--field-row
+                                        (format "%s/%s" name transport)
+                                        :description description
+                                        (or description "")))
+                           :json-extra
+                           (list :name (plist-get row :name)
+                                 :transport (plist-get row :transport)))))
+                      services))))))
 
 (defun net-vsock--report-structure-section ()
   "Return the sockaddr_vm layout section."
   (list :json :structure
         :heading "sockaddr_vm"
-        :items (list '(:text "Layout" :layout))
-        :layout net-vsock--structure))
+        :rows (list (net--text-row "Layout" :layout
+                                   net-vsock--structure))))
 
 (defun net-vsock-report (address)
   "Return the report of the AF_VSOCK ADDRESS.

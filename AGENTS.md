@@ -59,10 +59,14 @@ kind takes a priority that matches how narrow its syntax is.
 
 Every mode owns a pure `net-KIND-report` that returns one plist with
 `:summary`, `:sections` and, when the value has one, its RDAP
-identity.  `net--render-report` draws that plist.  `net--render-item`
-owns the item shapes and `net--json-value` owns the JSON encoding.
-Report keys spell the JSON keys, and RDAP names (RFC 9083) win where
-the concept exists.  A display label never reaches the JSON.
+identity.  A section holds `:rows`, or `:records` with `:rows` per
+record.  Each row comes from `net--field-row`, `net--link-row`,
+`net--links-row` or `net--text-row` and carries its `:key` and typed
+`:value` for JSON and its `:display` text for the buffer.
+`net--render-row` draws the row and `net--report-object` encodes the
+same descriptor, so a builder declares a value once.  Report keys
+spell the JSON keys, and RDAP names (RFC 9083) win where the concept
+exists.  A display label never reaches the JSON.
 
 ### Rendering
 
@@ -86,7 +90,8 @@ readable when a file lacks the magic bytes.
 - Run `nix flake check` before you commit.  A byte-compile warning
   breaks the build.
 - A new field belongs to the report builder, never to the renderer.
-  Add its key, its item and its value in `net-KIND-report`.
+  Add one row descriptor in `net-KIND-report`; it supplies the label,
+  key, value and display text together.
 - Renderers use only the helpers of `net-mode.el`.  Do not insert raw
   text, and do not add a field outside the report.
 - Every row renderer opens a section whose value is its label, through

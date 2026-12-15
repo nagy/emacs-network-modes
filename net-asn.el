@@ -445,19 +445,21 @@ range."
          (asdot (net-asn-asdot asn)))
     (list :json :identity
           :heading "Autonomous System"
-          :items (delq nil
-                       (list '(:field "AS number" :asn)
-                             '(:field "AS notation" :notation)
-                             (when asdot '(:field "ASDOT" :asdot))
-                             '(:field "Class" :class)
-                             '(:field "Status" :status)
-                             '(:field "Reference" :reference)))
-          :asn asn
-          :notation (net-asn-canonical parsed)
-          :asdot asdot
-          :class (if (> asn 65535) "32-bit" "16-bit")
-          :status (car classification)
-          :reference (cdr classification))))
+          :rows (delq nil
+                      (list
+                       (net--field-row "AS number" :asn asn)
+                       (net--field-row "AS notation" :notation
+                                       (net-asn-canonical parsed))
+                       (when asdot
+                         (net--field-row "ASDOT" :asdot asdot))
+                       (net--field-row "Class" :class
+                                       (if (> asn 65535)
+                                           "32-bit"
+                                         "16-bit"))
+                       (net--field-row "Status" :status
+                                       (car classification))
+                       (net--field-row "Reference" :reference
+                                       (cdr classification)))))))
 
 (defun net-asn--report-registry-section (asn)
   "Return the IANA registry section of ASN."
@@ -465,21 +467,22 @@ range."
     (if (null row)
         (list :json :registry
               :heading "Registry"
-              :items (list '(:field "Block" :block :blockText))
-              :block nil
-              :blockText "not in the IANA registry")
+              :rows (list (net--field-row
+                           "Block" :block nil "not in the IANA registry")))
       (let* ((range (plist-get row :range))
              (whois (plist-get row :whois))
              (whois (and whois (not (string-empty-p whois)) whois)))
         (list :json :registry
               :heading "Registry"
-              :items (delq nil
-                           (list '(:field "Block" :block)
-                                 '(:field "Registry" :registry)
-                                 (when whois '(:field "WHOIS" :whois))))
-              :block (format "%d-%d" (car range) (cdr range))
-              :registry (plist-get row :description)
-              :whois whois)))))
+              :rows (delq nil
+                          (list
+                           (net--field-row
+                            "Block" :block
+                            (format "%d-%d" (car range) (cdr range)))
+                           (net--field-row "Registry" :registry
+                                           (plist-get row :description))
+                           (when whois
+                             (net--field-row "WHOIS" :whois whois)))))))))
 
 (defun net-asn--report-metadata-section (entry)
   "Return the as-metadata section of ENTRY."
@@ -491,119 +494,111 @@ range."
     (if (or (null entry) (null metadata))
         (list :json :metadata
               :heading "Metadata"
-              :items (list '(:text "Database" :database :databaseFile))
-              :database "no entry for this AS number"
-              :databaseFile net-asn-database-file)
-      (list :json :metadata
-            :heading "Metadata"
-            :items (delq nil
-                         (list '(:field "Handle" :handle)
-                               '(:field "Description" :description)
-                               '(:field "Country" :country :countryText)
-                               '(:field "Origin" :origin)
-                               (when category
-                                 '(:field "Category" :categoryName))
-                               (when role '(:field "Network role"
-                                                   :networkRoleName))
-                               '(:field "Registered" :registered)
-                               '(:field "Last modified" :lastModified)
-                               '(:field "Last announced" :lastAnnounced)
-                               '(:text "Database" :database
-                                       :databaseFile)))
-            :database (net-data-description net-asn-database-file)
-            :databaseFile net-asn-database-file
-            :handle (alist-get 'handle metadata)
-            :description (alist-get 'description metadata)
-            :country name
-            :countryCode code
-            :countryText (cond ((and code name) (format "%s (%s)" name code))
-                               (code code)
-                               (t nil))
-            :origin (alist-get 'origin metadata)
-            :category category
-            :categoryName (when category
-                            (or (alist-get category net-asn--categories
-                                           nil nil #'equal)
-                                category))
-            :networkRole role
-            :networkRoleName (when role
-                               (or (alist-get role net-asn--roles nil nil
-                                              #'equal)
-                                   role))
-            :registered (alist-get 'registered metadata)
-            :lastModified (alist-get 'lastModified metadata)
-            :lastAnnounced (alist-get 'lastAnnounced entry)))))
+              :rows (list (net--text-row
+                           "Database" :database
+                           "no entry for this AS number"
+                           net-asn-database-file)))
+      (let* ((country-text (cond ((and code name)
+                                  (format "%s (%s)" name code))
+                                 (code code)
+                                 (t nil)))
+             (category-name (when category
+                              (or (alist-get category net-asn--categories
+                                             nil nil #'equal)
+                                  category)))
+             (role-name (when role
+                          (or (alist-get role net-asn--roles nil nil
+                                         #'equal)
+                              role))))
+        (list :json :metadata
+              :heading "Metadata"
+              :rows (delq nil
+                          (list
+                           (net--field-row "Handle" :handle
+                                           (alist-get 'handle metadata))
+                           (net--field-row "Description" :description
+                                           (alist-get 'description metadata))
+                           (net--field-row "Country" :country name
+                                           country-text)
+                           (net--field-row "Origin" :origin
+                                           (alist-get 'origin metadata))
+                           (when category
+                             (net--field-row "Category" :categoryName
+                                             category-name))
+                           (when role
+                             (net--field-row "Network role"
+                                             :networkRoleName role-name))
+                           (net--field-row "Registered" :registered
+                                           (alist-get 'registered metadata))
+                           (net--field-row "Last modified" :lastModified
+                                           (alist-get 'lastModified metadata))
+                           (net--field-row "Last announced" :lastAnnounced
+                                           (alist-get 'lastAnnounced entry))
+                           (net--text-row
+                            "Database" :database
+                            (net-data-description net-asn-database-file)
+                            net-asn-database-file))))))))
 
 (defun net-asn--report-statistics-section (stats)
   "Return the routing statistics section of STATS, or nil."
   (when stats
-    (let (items values)
+    (let (rows)
       (dolist (family '((ipv4 "IPv4") (ipv6 "IPv6")))
         (let ((data (alist-get (car family) stats)))
           (when data
             (let* ((name (symbol-name (car family)))
                    (label (cadr family))
-                   (prefixes (intern (concat ":" name "Prefixes")))
-                   (aggregated (intern (concat ":" name "Aggregated")))
-                   (largest (intern (concat ":" name "LargestPrefix")))
-                   (largest-text
-                    (intern (concat ":" name "LargestPrefixText")))
-                   (addresses (intern (concat ":" name "Addresses")))
                    (length (alist-get 'largestPrefix data)))
-              (setq items
-                    (append items
-                            (list (list :field (format "%s prefixes" label)
-                                        prefixes)
-                                  (list :field (format "%s aggregated" label)
-                                        aggregated)
-                                  (list :field (format "%s largest prefix"
-                                                       label)
-                                        largest largest-text)
-                                  (list :field (format "%s addresses" label)
-                                        addresses))))
-              (setq values
-                    (append values
-                            (list prefixes (alist-get 'prefixes data)
-                                  aggregated
-                                  (alist-get 'prefixesAggregated data)
-                                  largest length
-                                  largest-text
-                                  (when length (format "/%d" length))
-                                  addresses
-                                  (alist-get 'totalAddresses data))))))))
-      (when items
-        (append (list :json :routingStatistics
-                      :heading "Routing Statistics"
-                      :items items)
-                values)))))
+              (setq rows
+                    (append
+                     rows
+                     (list
+                      (net--field-row
+                       (format "%s prefixes" label)
+                       (intern (concat ":" name "Prefixes"))
+                       (alist-get 'prefixes data))
+                      (net--field-row
+                       (format "%s aggregated" label)
+                       (intern (concat ":" name "Aggregated"))
+                       (alist-get 'prefixesAggregated data))
+                      (net--field-row
+                       (format "%s largest prefix" label)
+                       (intern (concat ":" name "LargestPrefix"))
+                       length
+                       (when length (format "/%d" length)))
+                      (net--field-row
+                       (format "%s addresses" label)
+                       (intern (concat ":" name "Addresses"))
+                       (alist-get 'totalAddresses data)))))))))
+      (when rows
+        (list :json :routingStatistics
+              :heading "Routing Statistics"
+              :rows rows)))))
 
 (defun net-asn--report-connectivity-section (stats)
   "Return the connectivity section of STATS, or nil."
   (when-let* ((connectivity (alist-get 'connectivity stats)))
     (let ((providers (alist-get 'providerAsns connectivity))
-          (items nil))
+          (rows nil))
       (dolist (field '((providers . "Providers")
                        (customers . "Customers")
                        (peers . "Peers")
                        (degree . "Degree")
                        (reach . "Reach (customer cone)")))
-        (push (list :field (cdr field) (car field)) items))
+        (push (net--field-row
+               (cdr field)
+               (intern (concat ":" (symbol-name (car field))))
+               (alist-get (car field) connectivity))
+              rows))
       (when providers
-        (push (list :links "Upstream Providers" 'asn :upstreamProviders
-                    :upstreamProviderLinks)
-              items))
+        (push (net--links-row
+               "Upstream Providers" 'asn :upstreamProviders providers
+               (mapcar (lambda (provider) (format "AS%d" provider))
+                       providers))
+              rows))
       (list :json :connectivity
             :heading "Connectivity"
-            :items (nreverse items)
-            :providers (alist-get 'providers connectivity)
-            :customers (alist-get 'customers connectivity)
-            :peers (alist-get 'peers connectivity)
-            :degree (alist-get 'degree connectivity)
-            :reach (alist-get 'reach connectivity)
-            :upstreamProviders providers
-            :upstreamProviderLinks (mapcar (lambda (provider)
-                                             (format "AS%d" provider))
-                                           providers)))))
+            :rows (nreverse rows)))))
 
 (defun net-asn-report (asn)
   "Return the report of the autonomous system number ASN.

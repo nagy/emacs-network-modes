@@ -145,39 +145,44 @@ identity of the prefix.  `net--render-report' renders it, and
          (last-text (net-ip-format last version))
          (zone (net-cidr-reverse-zone network length version))
          (broadcast (and (= version 4) (<= length 30)))
+         (name (if best
+                   (plist-get best :name)
+                 "Global unicast (no special-purpose block)"))
+         (source-text (if csv
+                          "IANA special-purpose registry CSV"
+                        (concat "built-in table (set "
+                                "`net-ip-registry-file' for IANA data)")))
+         (usable (if (= version 4)
+                     (cond ((<= length 30) (- total 2))
+                           ((= length 31) 2)
+                           (t 1))
+                   total))
          (related nil))
     (when (> length 0)
-      (push (list :items
-                  (list (list :link (format "Parent /%d" (1- length))
-                              'cidr
-                              (format "%s/%d" network-text (1- length))))
-                  :json (list :role "parent"
-                              :prefix (format "%s/%d" network-text
-                                              (1- length))))
-            related))
+      (let ((prefix-text (format "%s/%d" network-text (1- length))))
+        (push (list
+               :rows (list (net--link-row
+                            (format "Parent /%d" (1- length))
+                            'cidr :prefix prefix-text))
+               :json-extra (list :role "parent"))
+              related)))
     (when (< length bits)
-      (let ((child-size (ash 1 (1- (- bits length)))))
-        (push (list :items
-                    (list (list :link (format "Lower /%d" (1+ length))
-                                'cidr
-                                (format "%s/%d" network-text (1+ length))))
-                    :json (list :role "lower"
-                                :prefix (format "%s/%d" network-text
-                                                (1+ length))))
+      (let* ((child-size (ash 1 (1- (- bits length))))
+             (lower (format "%s/%d" network-text (1+ length)))
+             (upper (format "%s/%d"
+                            (net-ip-format (+ network child-size) version)
+                            (1+ length))))
+        (push (list
+               :rows (list (net--link-row
+                            (format "Lower /%d" (1+ length))
+                            'cidr :prefix lower))
+               :json-extra (list :role "lower"))
               related)
-        (push (list :items
-                    (list (list :link (format "Upper /%d" (1+ length))
-                                'cidr
-                                (format "%s/%d"
-                                        (net-ip-format (+ network child-size)
-                                                       version)
-                                        (1+ length))))
-                    :json (list :role "upper"
-                                :prefix (format "%s/%d"
-                                                (net-ip-format
-                                                 (+ network child-size)
-                                                 version)
-                                                (1+ length))))
+        (push (list
+               :rows (list (net--link-row
+                            (format "Upper /%d" (1+ length))
+                            'cidr :prefix upper))
+               :json-extra (list :role "upper"))
               related)))
     (list
      :summary (format "IPv%d, %s" version
@@ -192,109 +197,101 @@ identity of the prefix.  `net--render-report' renders it, and
      (delq nil
            (list
             (list :json :prefix :heading "Prefix"
-                  :items (delq nil
-                               (list '(:field "Prefix" :cidr)
-                                     '(:field "Version" :version)
-                                     '(:link "Network address" ip
-                                             :networkAddress)
-                                     '(:link "Last address" ip :lastAddress)
-                                     '(:field "Netmask" :netmask)
-                                     (when (= version 4)
-                                       '(:field "Wildcard" :wildcard))
-                                     '(:field "Host bits" :hostBits)
-                                     '(:field "Total addresses"
-                                              :totalAddresses)
-                                     '(:field "Usable hosts" :usableHosts)
-                                     (when broadcast
-                                       '(:field "Broadcast address"
-                                                :broadcastAddress))))
-                  :cidr (net-cidr-canonical parsed)
-                  :version (format "IPv%d" version)
-                  :networkAddress network-text
-                  :lastAddress last-text
-                  :netmask (if (= version 4)
-                               (net-ip-format mask 4)
-                             (net-ip--format-ipv6-full mask))
-                  :wildcard (when (= version 4)
-                              (net-ip-format
-                               (logand (lognot mask) #xffffffff) 4))
-                  :hostBits host-bits
-                  :totalAddresses total
-                  :usableHosts (if (= version 4)
-                                   (cond ((<= length 30) (- total 2))
-                                         ((= length 31) 2)
-                                         (t 1))
-                                 total)
-                  :broadcastAddress (when broadcast last-text))
+                  :rows
+                  (delq nil
+                        (list (net--field-row
+                               "Prefix" :cidr
+                               (net-cidr-canonical parsed))
+                              (net--field-row
+                               "Version" :version
+                               (format "IPv%d" version))
+                              (net--link-row
+                               "Network address" 'ip :networkAddress
+                               network-text)
+                              (net--link-row
+                               "Last address" 'ip :lastAddress last-text)
+                              (net--field-row
+                               "Netmask" :netmask
+                               (if (= version 4)
+                                   (net-ip-format mask 4)
+                                 (net-ip--format-ipv6-full mask)))
+                              (when (= version 4)
+                                (net--field-row
+                                 "Wildcard" :wildcard
+                                 (net-ip-format
+                                  (logand (lognot mask) #xffffffff) 4)))
+                              (net--field-row "Host bits" :hostBits
+                                              host-bits)
+                              (net--field-row
+                               "Total addresses" :totalAddresses total)
+                              (net--field-row
+                               "Usable hosts" :usableHosts usable)
+                              (when broadcast
+                                (net--field-row
+                                 "Broadcast address" :broadcastAddress
+                                 last-text)))))
             (list :json :classification :heading "Classification"
-                  :items
+                  :rows
                   (append
                    (if (null matches)
-                       (list '(:field "Registry" :name))
+                       (list (net--field-row "Registry" :name name))
                      (append
-                      (list '(:field "Registry" :name)
-                            '(:field "Reference" :rfc))
+                      (list (net--field-row "Registry" :name name)
+                            (net--field-row
+                             "Reference" :rfc
+                             (plist-get best :rfc)))
                       (when (plist-get best :source)
-                        (list '(:field "Valid source" :validSource
-                                       :validSourceText)
-                              '(:field "Valid destination" :validDestination
-                                       :validDestinationText)
-                              '(:field "Forwardable" :forwardable
-                                       :forwardableText)
-                              '(:field "Globally reachable" :globallyReachable
-                                       :globallyReachableText)))))
-                   (list '(:field "Private" :private :privateText)
-                         '(:text "Data source" :source :sourceFile)))
-                  :name (if best
-                            (plist-get best :name)
-                          "Global unicast (no special-purpose block)")
-                  :rfc (when best (plist-get best :rfc))
-                  :validSource (when best (net--flag (plist-get best :source)))
-                  :validSourceText (when best (plist-get best :source))
-                  :validDestination (when best
-                                      (net--flag
-                                       (plist-get best :destination)))
-                  :validDestinationText (when best
-                                          (plist-get best :destination))
-                  :forwardable (when best
-                                 (net--flag (plist-get best :forwardable)))
-                  :forwardableText (when best (plist-get best :forwardable))
-                  :globallyReachable (when best
-                                       (net--flag (plist-get best :global)))
-                  :globallyReachableText (when best (plist-get best :global))
-                  :private (if private t :json-false)
-                  :privateText (if private
-                                   (if (= version 4)
-                                       "yes (RFC 1918)"
-                                     "yes (RFC 4193)")
-                                 "no")
-                  :source (if csv
-                              "IANA special-purpose registry CSV"
-                            (concat "built-in table (set "
-                                    "`net-ip-registry-file' for IANA data)"))
-                  :sourceFile (when csv csv-file))
+                        (list
+                         (net--field-row
+                          "Valid source" :validSource
+                          (net--flag (plist-get best :source))
+                          (plist-get best :source))
+                         (net--field-row
+                          "Valid destination" :validDestination
+                          (net--flag (plist-get best :destination))
+                          (plist-get best :destination))
+                         (net--field-row
+                          "Forwardable" :forwardable
+                          (net--flag (plist-get best :forwardable))
+                          (plist-get best :forwardable))
+                         (net--field-row
+                          "Globally reachable" :globallyReachable
+                          (net--flag (plist-get best :global))
+                          (plist-get best :global))))))
+                   (list
+                    (net--field-row
+                     "Private" :private
+                     (if private t :json-false)
+                     (if private
+                         (if (= version 4)
+                             "yes (RFC 1918)"
+                           "yes (RFC 4193)")
+                       "no"))
+                    (net--text-row
+                     "Data source" :source source-text
+                     (when csv csv-file)))))
             (when (> (length matches) 1)
               (list :json :containingBlocks :heading "Containing Blocks"
                     :records
                     (mapcar (lambda (entry)
-                              (list :items
-                                    (list (list :link
-                                                (or (plist-get entry :name)
-                                                    (plist-get entry :cidr))
-                                                'cidr
-                                                (plist-get entry :cidr)))
-                                    :json (list :name
-                                                (plist-get entry :name)
-                                                :cidr
-                                                (plist-get entry :cidr))))
+                              (let ((entry-name (plist-get entry :name))
+                                    (cidr (plist-get entry :cidr)))
+                                (list
+                                 :rows (list (net--link-row
+                                              (or entry-name cidr)
+                                              'cidr :cidr cidr))
+                                 :json-extra
+                                 (list :name entry-name))))
                             matches)))
             (when related
               (list :json :related :heading "Related"
                     :records (nreverse related)))
             (list :json :reverseDns :heading "Reverse DNS"
-                  :items (list '(:field "Zone" :zone :zoneText))
-                  :zone zone
-                  :zoneText (or zone "not aligned to a label boundary")))))))
+                  :rows
+                  (list (net--field-row
+                         "Zone" :zone zone
+                         (or zone
+                             "not aligned to a label boundary")))))))))
 
 (defun net-cidr--display ()
   "Render the CIDR prefix in the current buffer."

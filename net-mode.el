@@ -919,64 +919,87 @@ on it."
 IPv6 integers and host counts exceed it, so the encoder writes them
 as strings, as RFC 7493 recommends.")
 
-(defun net--item-value (reference source)
-  "Return the value of REFERENCE inside the plist SOURCE.
-REFERENCE is a keyword that names a key of SOURCE, or a literal
-value, which comes back unchanged."
+(defun net--row-text (value display)
+  "Return VALUE, or the override in DISPLAY when one was supplied.
+DISPLAY is the rest argument of a row constructor: nil when the
+caller passed no override, or a one element list holding it."
   (declare (pure t) (side-effect-free t))
-  (if (keywordp reference)
-      (plist-get source reference)
-    reference))
+  (if display (car display) value))
 
-(defun net--render-item (item source)
-  "Render one report ITEM from the plist SOURCE.
-The first element of ITEM is its type:
+(defun net--field-row (label key value &rest display)
+  "Return a report row for a copyable field.
+LABEL is the row label, KEY names the JSON member, VALUE is the typed
+value, and an optional DISPLAY argument overrides the buffer text."
+  (declare (pure t) (side-effect-free t))
+  (list :type :field :label label :key key :value value
+        :display (net--row-text value display)))
 
-  (:field LABEL KEY [TEXT])   copyable value
-  (:link LABEL KIND KEY [TEXT])   button that opens another kind
-  (:links LABEL KIND KEY [TEXTS])  list of buttons
-  (:text LABEL KEY [FILEKEY]) plain text, can span lines
-  (:warning KEY)              warning line
+(defun net--link-row (label kind key value &rest display)
+  "Return a report row for a button that opens another kind.
+LABEL is the button label, KIND names the target kind, KEY names the
+JSON member, VALUE is the typed value, and an optional DISPLAY
+argument overrides the button text."
+  (declare (pure t) (side-effect-free t))
+  (list :type :link :label label :kind kind :key key :value value
+        :display (net--row-text value display)))
 
-TEXT and TEXTS override the displayed text, so the buffer can show a
-sentence while the JSON keeps the bare value.  FILEKEY names the
-filesystem path of the database that TEXT describes.  A readable file
+(defun net--links-row (label kind key value &rest display)
+  "Return a report row for a list of buttons of another kind.
+LABEL is the row label, KIND names the target kind, KEY names the
+JSON member, VALUE is a list of typed values, and an optional DISPLAY
+argument overrides the button texts."
+  (declare (pure t) (side-effect-free t))
+  (list :type :links :label label :kind kind :key key :value value
+        :display (net--row-text value display)))
+
+(defun net--text-row (label key value &optional file &rest display)
+  "Return a report row for plain text.
+LABEL is the row label, KEY names the JSON member, VALUE is the typed
+value, FILE names the database that the row describes or nil, and an
+optional DISPLAY argument overrides the shown text.  A readable FILE
 turns the row into a button that opens it, and `ffap' resolves the row
 without the buffer printing the path."
-  (pcase (car item)
+  (declare (pure t) (side-effect-free t))
+  (list :type :text :label label :key key :value value :file file
+        :display (net--row-text value display)))
+
+(defun net--row-display (row)
+  "Return the buffer value of report ROW."
+  (declare (pure t) (side-effect-free t))
+  (plist-get row :display))
+
+(defun net--render-row (row)
+  "Render one report ROW into the current buffer.
+The row carries both its display text and its typed value, so the
+renderer reads no sibling plist and the JSON encoder reads the same
+descriptor."
+  (pcase (plist-get row :type)
     (:field
-     (let ((display (nth 3 item)))
-       (net-insert-field (nth 1 item)
-                         (if display
-                             (net--item-value display source)
-                           (net--item-value (nth 2 item) source)))))
+     (net-insert-field (plist-get row :label) (net--row-display row)))
     (:link
-     (net-insert-link (nth 1 item) (nth 2 item)
-                      (net--item-value (or (nth 4 item) (nth 3 item))
-                                       source)))
+     (net-insert-link (plist-get row :label) (plist-get row :kind)
+                      (net--row-display row)))
     (:links
      (net-insert-link-list
-      (nth 1 item)
-      (mapcar (lambda (value) (cons (nth 2 item) value))
-              (net--item-value (or (nth 4 item) (nth 3 item)) source))))
+      (plist-get row :label)
+      (mapcar (lambda (value) (cons (plist-get row :kind) value))
+              (net--row-display row))))
     (:text
-     (let ((text (net--item-value (nth 2 item) source))
-           (file (and (nth 3 item) (net--item-value (nth 3 item) source))))
+     (let ((text (net--row-display row))
+           (file (plist-get row :file)))
        (if (net-data-available-p file)
-           (net-insert-file (nth 1 item) text file)
+           (net-insert-file (plist-get row :label) text file)
          ;; A row that names an unreadable file prints a file name, and
          ;; a file name can read as a domain name, so it keeps plain.
-         (net-insert-text (nth 1 item) text (and (nth 3 item) t)))))
-    (:warning
-     (net-insert-warning (net--item-value (nth 1 item) source)))))
+         (net-insert-text (plist-get row :label) text (and file t)))))))
 
 (defun net--render-section (section)
   "Render one report SECTION as a magit section.
-A section holds `:items' and one object of values, or `:records'
-with one object of values per row.  A records section can also hold
-`:items', which it renders after the rows; those items belong to the
-buffer only and never reach the JSON.  The heading of the section
-names it across renders, so a fold and point survive a refresh."
+A section holds `:rows', or `:records' with `:rows' per record.  A
+records section can also hold `:rows', which it renders after the
+records; those rows belong to the buffer only and never reach the
+JSON.  The heading of the section names it across renders, so a fold
+and point survive a refresh."
   (let ((heading (plist-get section :heading)))
     (net--insert-blank-line)
     (if heading
@@ -991,13 +1014,13 @@ names it across renders, so a fold and point survive a refresh."
   "Insert the rows of SECTION into the section being inserted."
   (if-let* ((records (plist-get section :records)))
       (dolist (record records)
-        (dolist (item (plist-get record :items))
-          (net--render-item item record)))
-    (dolist (item (plist-get section :items))
-      (net--render-item item section)))
+        (dolist (row (plist-get record :rows))
+          (net--render-row row)))
+    (dolist (row (plist-get section :rows))
+      (net--render-row row)))
   (when (plist-get section :records)
-    (dolist (item (plist-get section :items))
-      (net--render-item item section))))
+    (dolist (row (plist-get section :rows))
+      (net--render-row row))))
 
 (defun net--render-report (report)
   "Render REPORT in the current inspect buffer.
@@ -1051,23 +1074,20 @@ table and a vector pass through, and an integer beyond
     (mapcar #'net--json-value value))
    (t value)))
 
-(defun net--report-section-object (section)
-  "Return the JSON members of SECTION as an alist.
-The item keys name the members, so a display label never reaches the
-JSON.  `:json-extra' adds members that the buffer does not show."
+(defun net--report-object (entry)
+  "Return the JSON members of report ENTRY as an alist.
+A row contributes its `:key' member and typed `:value', so the
+display label never reaches the JSON and a row without a keyword key
+stays display only.  `:json-extra' adds members that no row shows."
   (declare (pure t) (side-effect-free t))
   (let (result)
-    (dolist (item (plist-get section :items))
-      (let ((key (pcase (car item)
-                   ((or :field :text) (nth 2 item))
-                   (:link (nth 3 item))
-                   (:links (nth 3 item))
-                   (:warning (nth 1 item)))))
+    (dolist (row (plist-get entry :rows))
+      (let ((key (plist-get row :key)))
         (when (keywordp key)
           (push (cons (net--json-name key)
-                      (net--json-value (plist-get section key)))
+                      (net--json-value (plist-get row :value)))
                 result))))
-    (let ((extra (plist-get section :json-extra)))
+    (let ((extra (plist-get entry :json-extra)))
       (while extra
         (push (cons (net--json-name (car extra))
                     (net--json-value (cadr extra)))
@@ -1082,10 +1102,8 @@ JSON.  `:json-extra' adds members that the buffer does not show."
     (dolist (section (plist-get report :sections))
       (push (cons (net--json-name (plist-get section :json))
                   (if-let* ((records (plist-get section :records)))
-                      (mapcar (lambda (record)
-                                (net--json-value (plist-get record :json)))
-                              records)
-                    (net--report-section-object section)))
+                      (mapcar #'net--report-object records)
+                    (net--report-object section)))
             result))
     (nreverse result)))
 

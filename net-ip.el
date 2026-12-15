@@ -493,20 +493,20 @@ Return nil when the range is not exactly one aligned prefix block."
          (version (plist-get parsed :version)))
     (list :json :address
           :heading "Address"
-          :items (list '(:field "Address" :address)
-                       '(:field "Version" :version)
-                       '(:field "Integer" :integer)
-                       '(:field "Hex" :hex)
-                       (if (= version 4)
-                           '(:field "Binary" :binary)
-                         '(:field "Expanded" :expanded)))
-          :address (net-ip-canonical parsed)
-          :version (format "IPv%d" version)
-          :integer value
-          :hex (format "0x%x" value)
-          :binary (when (= version 4) (net-ip--binary-string value))
-          :expanded (when (= version 6)
-                      (net-ip--format-ipv6-full value)))))
+          :rows (list (net--field-row "Address" :address
+                                      (net-ip-canonical parsed))
+                      (net--field-row "Version" :version
+                                      (format "IPv%d" version))
+                      (net--field-row "Integer" :integer value)
+                      (net--field-row "Hex" :hex
+                                      (format "0x%x" value))
+                      (if (= version 4)
+                          (net--field-row
+                           "Binary" :binary
+                           (net-ip--binary-string value))
+                        (net--field-row
+                         "Expanded" :expanded
+                         (net-ip--format-ipv6-full value)))))))
 
 (defun net-ip--report-classification-section (parsed matches)
   "Return the classification section of PARSED and MATCHES."
@@ -514,28 +514,36 @@ Return nil when the range is not exactly one aligned prefix block."
          (version (plist-get parsed :version))
          (best (car matches))
          (block (plist-get best :block))
-         (private (net-ip-private-p value version)))
+         (private (net-ip-private-p value version))
+         (class (if best
+                    (plist-get best :name)
+                  "Global unicast (no special-purpose block)"))
+         (rows (if best
+                   (list
+                    (net--field-row "Class" :class class)
+                    (net--field-row "Registry" :rfc
+                                    (plist-get best :rfc))
+                    (net--field-row
+                     "Block" :block
+                     (when block
+                       (format "%s/%d"
+                               (net-ip-format
+                                (plist-get block :start) version)
+                               (plist-get block :prefix)))))
+                 (list (net--field-row "Class" :class class)))))
     (list :json :classification
           :heading "Classification"
-          :items (append
-                  (if best
-                      (list '(:field "Class" :class)
-                            '(:field "Registry" :rfc)
-                            '(:field "Block" :block))
-                    (list '(:field "Class" :class)))
-                  (list '(:field "Private" :private :privateText)))
-          :class (if best
-                     (plist-get best :name)
-                   "Global unicast (no special-purpose block)")
-          :rfc (when best (plist-get best :rfc))
-          :block (when block
-                   (format "%s/%d"
-                           (net-ip-format (plist-get block :start) version)
-                           (plist-get block :prefix)))
-          :private (if private t :json-false)
-          :privateText (if private
-                           (if (= version 4) "yes (RFC 1918)" "yes (RFC 4193)")
-                         "no"))))
+          :rows (append
+                 rows
+                 (list
+                  (net--field-row
+                   "Private" :private
+                   (if private t :json-false)
+                   (if private
+                       (if (= version 4)
+                           "yes (RFC 1918)"
+                         "yes (RFC 4193)")
+                     "no")))))))
 
 (defun net-ip--report-special-section (matches version)
   "Return the special-purpose block section of MATCHES of VERSION.
@@ -546,18 +554,17 @@ section already names it."
           :heading "All Special-Purpose Blocks"
           :records
           (mapcar (lambda (entry)
-                    (let ((cidr (format "%s/%d"
-                                        (net-ip-format
-                                         (plist-get (plist-get entry :block)
-                                                    :start)
-                                         version)
-                                        (plist-get (plist-get entry :block)
-                                                   :prefix))))
-                      (list :items (list (list :link
-                                               (plist-get entry :name)
-                                               'cidr cidr))
-                            :json (list :name (plist-get entry :name)
-                                        :cidr cidr))))
+                    (let* ((name (plist-get entry :name))
+                           (cidr (format "%s/%d"
+                                         (net-ip-format
+                                          (plist-get
+                                           (plist-get entry :block) :start)
+                                          version)
+                                         (plist-get
+                                          (plist-get entry :block) :prefix))))
+                      (list
+                       :rows (list (net--link-row name 'cidr :cidr cidr))
+                       :json-extra (list :name name))))
                   matches))))
 
 (defun net-ip--related-record (label role kind value)
@@ -565,9 +572,9 @@ section already names it."
 LABEL names the row, ROLE names it in the JSON, KIND names the
 address kind of VALUE."
   (declare (pure t) (side-effect-free t))
-  (list :items (list (list :link label kind value))
-        :json (list :role role :kind (if (eq kind 'cidr) "cidr" "ip")
-                    :value value)))
+  (list :rows (list (net--link-row label kind :value value))
+        :json-extra (list :role role
+                          :kind (if (eq kind 'cidr) "cidr" "ip"))))
 
 (defun net-ip--report-related-section (parsed)
   "Return the related address section of PARSED."
@@ -623,9 +630,10 @@ address kind of VALUE."
   "Return the reverse DNS section of PARSED."
   (list :json :reverseDns
         :heading "Reverse DNS"
-        :items (list '(:field "Name" :name))
-        :name (net-ip-reverse-dns (plist-get parsed :value)
-                                  (plist-get parsed :version))))
+        :rows (list (net--field-row
+                     "Name" :name
+                     (net-ip-reverse-dns (plist-get parsed :value)
+                                         (plist-get parsed :version))))))
 
 (defun net-ip--report-geo-section (parsed)
   "Return the GeoIP section of PARSED, or nil without a database."
@@ -637,12 +645,12 @@ address kind of VALUE."
       (let ((country (net-geo-country (plist-get parsed :value) version)))
         (list :json :geoip
               :heading "GeoIP"
-              :items (list '(:field "Country" :country :countryText)
-                           '(:text "Database" :source :sourceFile))
-              :country country
-              :countryText (or country "no match")
-              :source (net-geo-description file version)
-              :sourceFile file)))))
+              :rows (list (net--field-row "Country" :country country
+                                          (or country "no match"))
+                          (net--text-row
+                           "Database" :source
+                           (net-geo-description file version)
+                           file)))))))
 
 (defun net-ip--report-asn-section (parsed)
   "Return the origin AS section of PARSED, or nil without a database."
@@ -659,36 +667,37 @@ address kind of VALUE."
              (country (plist-get entry :country))
              (prefix (and entry (net-ip--range-prefix start end version)))
              (routed (and entry (/= asn 0)))
-             (items nil))
-        (cond
-         ((null entry)
-          (setq items (list '(:field "AS" :asn :asnText))))
-         ((zerop asn)
-          (setq items (list '(:field "AS" :asn :asnText))))
-         (t
-          (setq items (list (list :link "AS" 'asn :asn :asnText)
-                            (list :field "Country" :country)
-                            (list :field "Organisation" :organisation)
-                            (if prefix
-                                (list :link "Prefix" 'cidr :prefix)
-                              (list :field "Range" :range))))))
+             (rows nil))
+        (setq rows
+              (cond
+               ((null entry)
+                (list (net--field-row "AS" :asn asn "no match")))
+               ((zerop asn)
+                (list (net--field-row "AS" :asn asn "0 (not routed)")))
+               (t
+                (list
+                 (net--link-row "AS" 'asn :asn asn (format "AS%d" asn))
+                 (net--field-row "Country" :country
+                                 (and routed
+                                      (unless (equal country "None")
+                                        country)))
+                 (net--field-row "Organisation" :organisation
+                                 (plist-get entry :description))
+                 (if prefix
+                     (net--link-row "Prefix" 'cidr :prefix prefix)
+                   (net--field-row
+                    "Range" :range
+                    (format "%s - %s"
+                            (net-ip-format start version)
+                            (net-ip-format end version))))))))
         (list :json :originAs
               :heading "Autonomous System"
-              :items (append items
-                             (list '(:text "Database" :source :sourceFile)))
-              :asn asn
-              :asnText (cond ((null entry) "no match")
-                             ((zerop asn) "0 (not routed)")
-                             (t (format "AS%d" asn)))
-              :country (and routed (unless (equal country "None") country))
-              :organisation (and routed (plist-get entry :description))
-              :prefix (and routed prefix)
-              :range (and routed
-                          (format "%s - %s"
-                                  (net-ip-format start version)
-                                  (net-ip-format end version)))
-              :source (net-asn-ip-description file version)
-              :sourceFile file)))))
+              :rows (append
+                     rows
+                     (list (net--text-row
+                            "Database" :source
+                            (net-asn-ip-description file version)
+                            file))))))))
 
 (defun net-ip-report (address)
   "Return the report of the IP ADDRESS.

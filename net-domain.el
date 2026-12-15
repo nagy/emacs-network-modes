@@ -321,33 +321,28 @@ Return nil when the list file is not available.  The plist holds
          (hostname (net-domain--hostname-p labels)))
     (list :json :name
           :heading "Domain"
-          :items (delq nil
-                       (list '(:field "Domain" :domain)
-                             (unless (string= (downcase text) ascii)
-                               '(:field "ASCII" :ascii))
-                             '(:field "Labels" :labelCount)
-                             '(:field "Length (octets)" :octets)
-                             '(:field "Fully qualified" :fullyQualified
-                                      :fullyQualifiedText)
-                             '(:field "TLD" :tld)
-                             '(:field "Hostname" :hostname :hostnameText)
-                             (when (plist-get parsed :unicode)
-                               '(:text "Note" :note))))
-          :domain text
-          :ascii (unless (string= (downcase text) ascii) ascii)
-          :labelCount (length labels)
-          :octets (length ascii)
-          :fullyQualified (if (plist-get parsed :trailing-dot)
-                              t
-                            :json-false)
-          :fullyQualifiedText (if (plist-get parsed :trailing-dot)
-                                  "yes"
-                                "no")
-          :tld (car (last labels))
-          :hostname (if hostname t :json-false)
-          :hostnameText (if hostname "valid" "invalid")
-          :note (when (plist-get parsed :unicode)
-                  "IDNA normalization is limited to lowercasing."))))
+          :rows (delq nil
+                      (list
+                       (net--field-row "Domain" :domain text)
+                       (unless (string= (downcase text) ascii)
+                         (net--field-row "ASCII" :ascii ascii))
+                       (net--field-row "Labels" :labelCount (length labels))
+                       (net--field-row "Length (octets)" :octets
+                                       (length ascii))
+                       (net--field-row
+                        "Fully qualified" :fullyQualified
+                        (if (plist-get parsed :trailing-dot) t :json-false)
+                        (if (plist-get parsed :trailing-dot) "yes" "no"))
+                       (net--field-row "TLD" :tld (car (last labels)))
+                       (net--field-row
+                        "Hostname" :hostname
+                        (if hostname t :json-false)
+                        (if hostname "valid" "invalid"))
+                       (when (plist-get parsed :unicode)
+                         (net--text-row
+                          "Note" :note
+                          (concat "IDNA normalization is limited "
+                                  "to lowercasing."))))))))
 
 (defun net-domain--report-label-section (parsed)
   "Return the label table section of PARSED."
@@ -356,17 +351,18 @@ Return nil when the list file is not available.  The plist holds
         (records nil))
     (dolist (label labels)
       (let* ((ascii (net-domain-punycode-label (downcase label)))
-             (same (string= ascii (downcase label))))
-        (push (list :items
-                    (list (list :field (format "%d. %s" index label)
-                                (format "%d octets%s"
-                                        (length ascii)
-                                        (if same
-                                            ""
-                                          (format ", ASCII %s" ascii)))))
-                    :json (list :label label
-                                :octets (length ascii)
-                                :punycode (unless same ascii)))
+             (same (string= ascii (downcase label)))
+             (description (format "%d octets%s"
+                                  (length ascii)
+                                  (if same
+                                      ""
+                                    (format ", ASCII %s" ascii)))))
+        (push (list
+               :rows (list (net--field-row
+                            (format "%d. %s" index label)
+                            :label label description))
+               :json-extra (list :octets (length ascii)
+                                 :punycode (unless same ascii)))
               records))
       (incf index))
     (list :json :labels
@@ -379,28 +375,30 @@ Return nil when the list file is not available.  The plist holds
     (if (null fields)
         (list :json :publicSuffix
               :heading "Public Suffix"
-              :items (list '(:text "List" :list))
-              :list "unset (customize `net-domain-psl-file')")
+              :rows (list (net--text-row
+                           "List" :list
+                           "unset (customize `net-domain-psl-file')")))
       (let ((registrable (plist-get fields :registrable)))
         (list :json :publicSuffix
               :heading "Public Suffix"
-              :items (list '(:field "Suffix" :suffix)
-                           '(:field "Suffix labels" :suffixLabels)
-                           '(:field "Section" :section)
-                           (if registrable
-                               '(:link "Registrable domain" domain
-                                       :registrable)
-                             '(:field "Registrable domain" :registrable
-                                      :registrableText))
-                           '(:text "List" :source :sourceFile))
-              :suffix (plist-get fields :suffix)
-              :suffixLabels (plist-get fields :labels)
-              :section (plist-get fields :section)
-              :registrable registrable
-              :source (net-data-description net-domain-psl-file)
-              :sourceFile net-domain-psl-file
-              :registrableText (unless registrable
-                                 "the name is itself a public suffix"))))))
+              :rows (list
+                     (net--field-row "Suffix" :suffix
+                                     (plist-get fields :suffix))
+                     (net--field-row "Suffix labels" :suffixLabels
+                                     (plist-get fields :labels))
+                     (net--field-row "Section" :section
+                                     (plist-get fields :section))
+                     (if registrable
+                         (net--link-row
+                          "Registrable domain" 'domain :registrable
+                          registrable)
+                       (net--field-row
+                        "Registrable domain" :registrable nil
+                        "the name is itself a public suffix"))
+                     (net--text-row
+                      "List" :source
+                      (net-data-description net-domain-psl-file)
+                      net-domain-psl-file)))))))
 
 (defun net-domain-report (domain)
   "Return the report of the DOMAIN name.
