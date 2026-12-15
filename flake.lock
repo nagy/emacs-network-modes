@@ -3,17 +3,17 @@
     "asMetadata": {
       "flake": false,
       "locked": {
-        "lastModified": 1794536953,
-        "narHash": "sha256-zWs6gp5BRzqmpZqohKYgQ6OkkkrzsX61R0hwA5We+bg=",
+        "lastModified": 1797301803,
+        "narHash": "sha256-IugipX7lKBiRp4/uoQfJhav7RG1hXjVXYYE0ub98D4I=",
         "owner": "ipverse",
         "repo": "as-metadata",
-        "rev": "f8c6f2ce07bc365a6d36dbbf272ee3de12b59895",
+        "rev": "35a412d532b22aaab7b7ab1e0cb88c187255e2c5",
         "type": "github"
       },
       "original": {
         "owner": "ipverse",
         "repo": "as-metadata",
-        "rev": "f8c6f2ce07bc365a6d36dbbf272ee3de12b59895",
+        "rev": "35a412d532b22aaab7b7ab1e0cb88c187255e2c5",
         "type": "github"
       }
     },
@@ -53,25 +53,25 @@
     "geoipV4": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-aMzByQl3E6vtCtXdQLzdCRSb4Mx7t97c5ogEBjrAF9A=",
+        "narHash": "sha256-t6EOTOJjWmsypRlyeCEsiAbHoyNJeEAJZCLzmO01mRo=",
         "type": "file",
-        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv4.csv"
+        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv4.csv"
       },
       "original": {
         "type": "file",
-        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv4.csv"
+        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv4.csv"
       }
     },
     "geoipV6": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-knZJGro+79BGzDfFd/maXwta4YC6tn3O4Mf+gaL+1zQ=",
+        "narHash": "sha256-be1kjiGir/+j1W7EaLVvq8iazy5KcIOW6lWtIqeQ6WA=",
         "type": "file",
-        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv6.csv"
+        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv6.csv"
       },
       "original": {
         "type": "file",
-        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv6.csv"
+        "url": "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv6.csv"
       }
     },
     "ianaAsn16": {
@@ -101,7 +101,7 @@
     "ianaIpv4": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-ALnBcb3oi7+R30YhmikUAsGWUl/x/45KJ776MXfGxjQ=",
+        "narHash": "sha256-kmb1pkMGQqPPkS80C39wXGcpJOG6auukzEtWsSZGfdo=",
         "type": "file",
         "url": "https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry-1.csv"
       },
@@ -125,7 +125,7 @@
     "ianaServices": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-K4CXctyCNTlsy1ztJZPpe4w02rzWvhO7syw61PnM9l0=",
+        "narHash": "sha256-tjll/+BNNSmIm2zFzmwcVgVoGg0ivFEL+8af5aZ2hhA=",
         "type": "file",
         "url": "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.csv"
       },
@@ -137,7 +137,7 @@
     "ieeeCid": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-PC6/YX5e01JnzCZflOHORnBB4TVm5R9eMDDPZVN1axk=",
+        "narHash": "sha256-z7CZ+/kEfewH13p07/WioWH0mXrKGrhjFLgkN5EeDUw=",
         "type": "file",
         "url": "https://standards-oui.ieee.org/cid/cid.csv"
       },
@@ -161,7 +161,7 @@
     "ieeeMam": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-OkW4XQihkLD+kHtkaT/nT/Nf/F0E0Ji8RGIcajhs1B8=",
+        "narHash": "sha256-7LWLgRbrMDIHyeen5IlN3tBRTiLztlqEhdqtoDeaGxc=",
         "type": "file",
         "url": "https://standards-oui.ieee.org/oui28/mam.csv"
       },
@@ -173,7 +173,7 @@
     "ieeeOui": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-EXWQR7Ramdn8KUUda5srXBQHFENNfwJ8Dkqo3+KzIV8=",
+        "narHash": "sha256-I62cwLbq8xXrWO43hu4q97aJXhRsJ/s3/lO474AA+CU=",
         "type": "file",
         "url": "https://standards-oui.ieee.org/oui/oui.csv"
       },
@@ -185,7 +185,7 @@
     "ieeeOui36": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-kRhT2hkSsOeDzbiSpNGbm/EPEV4SfuDvO3fyFw3rHWs=",
+        "narHash": "sha256-fdE8NI1k8gHSELKfPPG9J0QB9PUPNDT4IK8toQcKdX8=",
         "type": "file",
         "url": "https://standards-oui.ieee.org/oui36/oui36.csv"
       },

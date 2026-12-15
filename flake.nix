@@ -22,9 +22,9 @@
     # as-metadata: bump the `rev' to a newer commit of the default
     # branch.  Get it with:
     #   git ls-remote https://github.com/ipverse/as-metadata master
-    # rev 2026-11-13.
+    # rev 2026-12-15.
     asMetadata = {
-      url = "github:ipverse/as-metadata?rev=f8c6f2ce07bc365a6d36dbbf272ee3de12b59895";
+      url = "github:ipverse/as-metadata?rev=35a412d532b22aaab7b7ab1e0cb88c187255e2c5";
       flake = false;
     };
     # ip-location-db: the CSV files live in the git tree, and the
@@ -33,14 +33,14 @@
     # file at a fixed commit.  Bump the hash in both URLs together and
     # take the commit of the default branch:
     #   git ls-remote https://github.com/sapics/ip-location-db main
-    # rev 2026-11-13.
+    # rev 2026-12-15.
     geoipV4 = {
-      url = "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv4.csv";
+      url = "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv4.csv";
       type = "file";
       flake = false;
     };
     geoipV6 = {
-      url = "https://raw.githubusercontent.com/sapics/ip-location-db/5773e501e8ebc8abc49865b7ee6c64885ab1f4a0/user-country/user-country-ipv6.csv";
+      url = "https://raw.githubusercontent.com/sapics/ip-location-db/6cb51ea52f4d00630b30e413841dcc65d375564c/user-country/user-country-ipv6.csv";
       type = "file";
       flake = false;
     };
